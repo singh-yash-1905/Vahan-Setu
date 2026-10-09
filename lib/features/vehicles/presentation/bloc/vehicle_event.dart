@@ -38,3 +38,23 @@ class UpdateVehicleFastag extends VehicleEvent {
   final Map<String, dynamic> updateData;
   UpdateVehicleFastag(this.vehicleId, this.updateData);
 }
+
+class FetchFirms extends VehicleEvent {
+  final int skip;
+  final int limit;
+  final bool? isActive;
+  FetchFirms({this.skip = 0, this.limit = 100, this.isActive});
+}
+
+class FetchFirmDetails extends VehicleEvent {
+  final int firmId;
+  FetchFirmDetails(this.firmId);
+}
+
+class DeleteFirm extends VehicleEvent {
+  final int firmId;
+  DeleteFirm(this.firmId);
+}
+
+// Custom event to fetch firms cleanly into the VehicleDetailLoaded state
+class FetchVehicleFirmsTab extends VehicleEvent {}

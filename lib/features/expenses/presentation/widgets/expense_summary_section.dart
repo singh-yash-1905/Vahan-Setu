@@ -5,13 +5,22 @@ import '../../../dashboard/presentation/widgets/dashboard_metric_card.dart';
 
 class ExpenseSummarySection extends StatelessWidget {
   final num totalExpense;
+  final num totalIncome;
+  final num netProfit;
+  final num profitMargin;
 
-  const ExpenseSummarySection({super.key, required this.totalExpense});
+  const ExpenseSummarySection({
+    super.key,
+    required this.totalExpense,
+    required this.totalIncome,
+    required this.netProfit,
+    required this.profitMargin,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -29,65 +38,51 @@ class ExpenseSummarySection extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  'Current Period',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary.withValues(alpha: 0.8),
-                  ),
+              Text(
+                'Current Period',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary.withValues(alpha: 0.8),
                 ),
               ),
             ],
           ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: 7),
 
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: DashboardMetricCard(
-                  title: 'Total Income',
-                  value: 0,
-                  subtitle: 'Current Period',
-                  icon: Icons.arrow_downward_rounded,
-                  themeColor: Colors.green,
-                  onTap: () {},
-                ),
-              ),
+          DashboardMetricCard(
+            title: 'Total Income',
+            value: totalIncome,
+            subtitle: 'Current Period',
+            icon: Icons.arrow_downward_rounded,
+            themeColor: Colors.green,
+            compact: true,
+            onTap: () {},
+          ),
 
-              const SizedBox(width: 8),
+          const SizedBox(height: 6),
 
-              Expanded(
-                child: DashboardMetricCard(
-                  title: 'Total Expenses',
-                  value: totalExpense,
-                  subtitle: 'Current Period',
-                  icon: Icons.arrow_upward_rounded,
-                  themeColor: Colors.red,
-                  onTap: () {},
-                ),
-              ),
+          DashboardMetricCard(
+            title: 'Total Expenses',
+            value: totalExpense,
+            subtitle: 'Current Period',
+            icon: Icons.arrow_upward_rounded,
+            themeColor: Colors.red,
+            compact: true,
+            onTap: () {},
+          ),
 
-              const SizedBox(width: 8),
+          const SizedBox(height: 6),
 
-              Expanded(
-                child: DashboardMetricCard(
-                  title: 'Net Profit',
-                  value: 0,
-                  subtitle: 'Margin: 0%',
-                  icon: Icons.account_balance_wallet_rounded,
-                  themeColor: AppColors.primary,
-                  onTap: () {},
-                ),
-              ),
-            ],
+          DashboardMetricCard(
+            title: 'Net Profit',
+            value: netProfit,
+            subtitle: 'Margin: ${profitMargin.toStringAsFixed(2)}%',
+            icon: Icons.account_balance_wallet_rounded,
+            themeColor: AppColors.primary,
+            compact: true,
+            onTap: () {},
           ),
         ],
       ),

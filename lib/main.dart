@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'package:vahan_setu/core/repository/audit_log_repo/audit_log_repository.dart';
 import 'package:vahan_setu/core/repository/auth_repo/register_repository.dart';
 import 'package:vahan_setu/core/repository/dashboard_repo/dashboard_repository.dart';
@@ -8,10 +10,12 @@ import 'package:vahan_setu/core/repository/expense_repo/expense_repository.dart'
 import 'package:vahan_setu/core/repository/tanker_repo/tanker_report_repository.dart';
 import 'package:vahan_setu/core/repository/tax_repo/tax_repository.dart';
 import 'package:vahan_setu/core/repository/vehicle_repo/vehicle_repository.dart';
+
 import 'package:vahan_setu/features/aduit_logs/presentation/bloc/audit_log_bloc.dart';
 
 import 'core/network/custom_http_client.dart';
 import 'core/theme/app_colors.dart';
+import 'core/theme/app_theme.dart';
 
 // BLoCs
 import 'features/auth/presentation/bloc/register_bloc.dart';
@@ -23,8 +27,20 @@ import 'features/documents/presentation/bloc/document_bloc.dart';
 import 'features/tanker_reports/presentation/bloc/tanker_report_bloc.dart';
 import 'features/expenses/presentation/bloc/expense_bloc.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Global system UI configuration.
+  // Keeps status-bar icons visible over the dark forest-green header.
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: AppColors.primaryDark,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: AppColors.background,
+      systemNavigationBarIconBrightness: Brightness.dark,
+    ),
+  );
+
   runApp(const VahanSetuApp());
 }
 
@@ -97,54 +113,8 @@ class VahanSetuApp extends StatelessWidget {
           title: 'Vahan Setu',
           debugShowCheckedModeBanner: false,
 
-          theme: ThemeData(
-            scaffoldBackgroundColor: AppColors.background,
-            primaryColor: AppColors.primary,
-
-            colorScheme: const ColorScheme.light(
-              primary: AppColors.primary,
-              secondary: AppColors.accent,
-              surface: AppColors.surface,
-              error: AppColors.error,
-            ),
-
-            appBarTheme: const AppBarTheme(
-              backgroundColor: AppColors.primaryDark,
-              foregroundColor: AppColors.textLight,
-              elevation: 0,
-              centerTitle: true,
-              titleTextStyle: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
-              ),
-            ),
-
-            cardTheme: CardThemeData(
-              color: AppColors.surface,
-              elevation: 2,
-              shadowColor: AppColors.primaryDark.withValues(alpha: 0.08),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-
-            elevatedButtonTheme: ElevatedButtonThemeData(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: AppColors.textLight,
-                elevation: 0,
-                minimumSize: const Size.fromHeight(54),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
+          // Use the centralized application theme.
+          theme: AppTheme.lightTheme,
 
           home: const SplashScreen(),
         ),

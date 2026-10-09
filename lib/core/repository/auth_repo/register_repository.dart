@@ -200,14 +200,29 @@ class AuthRepository {
   }
 
   Future<void> logout() async {
+    final url = Uri.parse('${ApiConstants.ngrokUrl}/auth/logout');
+
     try {
+      // 1. Invalidate the session on the server first
+      final response = await _httpClient.post(url, body: {});
+
+      if (response.statusCode != 200) {
+        log(
+          'Server logout failed with status: ${response.statusCode}',
+          name: 'AuthRepository',
+        );
+      }
+    } catch (e) {
+      // Catch network errors so they don't block the local logout process
+      log('Server logout error: $e', name: 'AuthRepository');
+    } finally {
+      // 2. Always clear local tokens so the user is logged out of the app,
+      // even if the server request fails (e.g., due to no internet).
       await _storage.delete(key: 'auth_token');
       await _storage.delete(key: 'refresh_token');
 
       log('🚪 ACCESS TOKEN DELETED', name: 'AuthRepository');
       log('🚪 REFRESH TOKEN DELETED', name: 'AuthRepository');
-    } catch (e) {
-      throw Exception('Failed to logout: ${e.toString()}');
     }
   }
 

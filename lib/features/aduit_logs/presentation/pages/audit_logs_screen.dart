@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:vahan_setu/features/aduit_logs/presentation/widgets/user_details_bottom_sheet.dart';
-import 'package:vahan_setu/features/auth/presentation/bloc/register_bloc.dart';
+import 'package:vahan_setu/features/dashboard/presentation/widgets/admin_app_drawer.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/fleet_page_header.dart';
 import '../bloc/audit_log_bloc.dart';
 import '../bloc/audit_log_event.dart';
 import '../bloc/audit_log_state.dart';
@@ -17,6 +17,8 @@ class AuditLogsScreen extends StatefulWidget {
 }
 
 class _AuditLogsScreenState extends State<AuditLogsScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
   @override
   void initState() {
     super.initState();
@@ -28,95 +30,118 @@ class _AuditLogsScreenState extends State<AuditLogsScreen> {
     });
   }
 
-  void _showUserDetails(int userId) {
-    debugPrint('AUDIT LOG SCREEN: Opening user details');
-    debugPrint('AUDIT LOG SCREEN: User ID = $userId');
-
-    final authBloc = context.read<AuthBloc>();
-
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) {
-        return BlocProvider.value(
-          value: authBloc,
-          child: UserDetailBottomSheet(userId: userId),
-        );
-      },
-    );
+  Future<void> _refreshLogs() async {
+    context.read<AuditLogBloc>().add(FetchAuditLogs());
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Audit Logs'),
-        backgroundColor: AppColors.primaryDark,
-        foregroundColor: AppColors.textLight,
-        elevation: 0,
-      ),
-      body: BlocBuilder<AuditLogBloc, AuditLogState>(
-        builder: (context, state) {
-          if (state is AuditLogLoading) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppColors.accent),
-            );
-          }
+      drawer: const AdminAppDrawer(currentIndex: 6, isRoot: false),
+      body: Column(
+        children: [
+          FleetPageHeader(
+            title: 'Audit Logs',
+            subtitle: 'Track system activity',
+            onMenuTap: () {
+              _scaffoldKey.currentState?.openDrawer();
+            },
+            onRefresh: _refreshLogs,
+          ),
 
-          if (state is AuditLogError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Text(
-                  state.message,
-                  style: const TextStyle(color: AppColors.error, fontSize: 16),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            );
-          }
+          Expanded(
+            child: BlocBuilder<AuditLogBloc, AuditLogState>(
+              builder: (context, state) {
+                if (state is AuditLogLoading) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: AppColors.accent),
+                  );
+                }
 
-          if (state is AuditLogsLoaded) {
-            final logs = state.logs;
+                if (state is AuditLogError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            color: AppColors.error,
+                            size: 48,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            state.message,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: AppColors.error,
+                              fontSize: 15,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                            ),
+                            onPressed: _refreshLogs,
+                            child: const Text(
+                              'Retry',
+                              style: TextStyle(color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
 
-            if (logs.isEmpty) {
-              return const Center(
-                child: Text(
-                  'No Audit Logs Found',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: AppColors.textSecondary,
+                if (state is AuditLogsLoaded) {
+                  final logs = state.logs;
+
+                  if (logs.isEmpty) {
+                    return const Center(
+                      child: Text(
+                        'No Audit Logs Found',
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 16,
+                        ),
+                      ),
+                    );
+                  }
+
+                  return RefreshIndicator(
+                    color: AppColors.accent,
+                    onRefresh: _refreshLogs,
+                    child: ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(16),
+                      itemCount: logs.length,
+                      itemBuilder: (context, index) {
+                        final log = logs[index];
+
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: AuditLogCard(log: log),
+                        );
+                      },
+                    ),
+                  );
+                }
+
+                return const Center(
+                  child: Text(
+                    'Initializing...',
+                    style: TextStyle(color: AppColors.textSecondary),
                   ),
-                ),
-              );
-            }
-
-            return ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: logs.length,
-              itemBuilder: (context, index) {
-                final log = logs[index];
-
-                return AuditLogCard(
-                  log: log,
-                  onTap: () {
-                    _showUserDetails(log.userId);
-                  },
                 );
               },
-            );
-          }
-
-          return const Center(
-            child: Text(
-              'Initializing...',
-              style: TextStyle(color: AppColors.textSecondary),
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }

@@ -123,6 +123,56 @@ class TaxRepository {
     }
   }
 
+  // GET /api/v1/taxes/receipt/{filename}
+  Future<String> getTaxReceiptFile(
+    String filename, {
+    required String token,
+  }) async {
+    final url = Uri.parse('${ApiConstants.ngrokUrl}/taxes/receipt/$filename')
+        .replace(queryParameters: {'token': token});
+
+    try {
+      final response = await _httpClient.get(url);
+
+      // 1. Handle 404 BEFORE trying to parse JSON
+      if (response.statusCode == 404) {
+        throw Exception('Tax receipt file not found on the server.');
+      }
+
+      // 2. Safely attempt to decode the response
+      dynamic responseData;
+      try {
+        responseData = jsonDecode(response.body);
+      } catch (_) {
+        // If it's an HTML error page, catch it cleanly
+        if (response.statusCode != 200) {
+          throw Exception(
+            'Server returned an unexpected error (${response.statusCode}).',
+          );
+        }
+        responseData = response.body; // Fallback if 200 returns a raw string
+      }
+
+      if (response.statusCode == 200) {
+        return responseData.toString();
+      }
+
+      if (response.statusCode == 422) {
+        final detail = responseData is Map
+            ? responseData['detail']
+            : 'Invalid request';
+        throw Exception('Validation Error: $detail');
+      }
+
+      final message = responseData is Map
+          ? responseData['message']
+          : response.statusCode.toString();
+      throw Exception('Failed to fetch tax receipt: $message');
+    } catch (e) {
+      throw Exception(e.toString().replaceAll('Exception: ', ''));
+    }
+  }
+
   // CENTRALIZED TRY-CATCH & STATUS CODE HANDLING
   Future<List<TaxModel>> _fetchTaxes(Uri url) async {
     try {

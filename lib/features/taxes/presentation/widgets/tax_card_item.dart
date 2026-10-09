@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../bloc/tax_bloc.dart';
+import '../bloc/tax_event.dart';
 
 class TaxCardItem extends StatelessWidget {
   final dynamic tax;
@@ -118,6 +121,35 @@ class TaxCardItem extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+              ),
+              icon: const Icon(Icons.receipt_long_rounded, size: 16),
+              label: const Text(
+                'View Receipt',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              onPressed: () {
+                // Safely falls back to a dummy string if URL is null so the BLoC still triggers
+                final fileName =
+                    (tax.receiptFileUrl != null &&
+                        tax.receiptFileUrl.toString().isNotEmpty)
+                    ? tax.receiptFileUrl!
+                    : 'dummy_test_file.pdf';
+
+                context.read<TaxBloc>().add(OpenTaxReceiptEvent(fileName));
+              },
+            ),
           ),
         ],
       ),

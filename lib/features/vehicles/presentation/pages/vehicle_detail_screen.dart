@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../data/vehicle_model.dart';
@@ -26,7 +27,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(
@@ -46,6 +47,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
             labelColor: AppColors.accent,
             unselectedLabelColor: AppColors.textLight.withValues(alpha: 0.7),
             indicatorColor: AppColors.accent,
+            tabAlignment: TabAlignment.start,
             indicatorWeight: 4,
             labelStyle: const TextStyle(fontWeight: FontWeight.bold),
             tabs: const [
@@ -57,6 +59,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                 text: 'Gov Charges',
               ),
               Tab(icon: Icon(Icons.folder_open, size: 20), text: 'Documents'),
+              Tab(icon: Icon(Icons.business, size: 20), text: 'Firms'),
             ],
           ),
         ),
@@ -141,7 +144,8 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                   ),
 
                   // Tab 2: Fastag
-                  state.isFastagLoading
+                  // Added explicit true/false fallback to prevent Null bool errors
+                  (state.isFastagLoading == true)
                       ? const Center(
                           child: CircularProgressIndicator(
                             color: AppColors.accent,
@@ -162,7 +166,6 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Replaced Heavy Gradient with Modern Tinted Card
                               Container(
                                 width: double.infinity,
                                 padding: const EdgeInsets.all(20),
@@ -251,7 +254,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                         ),
 
                   // Tab 3: Challans
-                  state.isChallansLoading
+                  (state.isChallansLoading == true)
                       ? const Center(
                           child: CircularProgressIndicator(
                             color: AppColors.accent,
@@ -279,14 +282,16 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                               subtitle:
                                   'Authority: ${challan.authority}\nReason: ${challan.reason}',
                               trailingValue: '₹${challan.amount}',
-                              status: 'UNPAID', // Or derive from data
+                              status: challan.status.isNotEmpty
+                                  ? challan.status
+                                  : 'UNPAID',
                               statusColor: AppColors.error,
                             );
                           },
                         ),
 
                   // Tab 4: Government Charges
-                  state.isGovChargesLoading
+                  (state.isGovChargesLoading == true)
                       ? const Center(
                           child: CircularProgressIndicator(
                             color: AppColors.accent,
@@ -327,7 +332,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                         ),
 
                   // Tab 5: Documents
-                  state.isDocumentsLoading
+                  (state.isDocumentsLoading == true)
                       ? const Center(
                           child: CircularProgressIndicator(
                             color: AppColors.accent,
@@ -365,6 +370,47 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                             );
                           },
                         ),
+
+                  // Tab 6: Firms
+                  (state.isFirmsLoading == true)
+                      ? const Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.accent,
+                          ),
+                        )
+                      : (state.firms == null || state.firms!.isEmpty)
+                      ? const Center(
+                          child: Text(
+                            'No Firms Found',
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: state.firms!.length,
+                          itemBuilder: (context, index) {
+                            final firm = state.firms![index];
+                            // Added strict fallback for firm.isActive just in case
+                            final bool isActive = firm.isActive == true;
+                            final statusColor = isActive
+                                ? AppColors.success
+                                : AppColors.error;
+
+                            return _buildModernListCard(
+                              icon: Icons.business,
+                              iconColor: AppColors.primary,
+                              title: firm.name,
+                              subtitle:
+                                  'Contact: ${firm.contactPerson ?? 'N/A'}\nPhone: ${firm.phone ?? 'N/A'}',
+                              trailingValue: '${firm.vehicleCount} Veh',
+                              status: isActive ? 'ACTIVE' : 'INACTIVE',
+                              statusColor: statusColor,
+                            );
+                          },
+                        ),
                 ],
               );
             }
@@ -380,7 +426,6 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
     );
   }
 
-  /// Perfectly balanced layout ensuring both label and value utilize Expanded proportions without spacing gaps.
   Widget _buildDetailRow(String label, String value, {bool isLast = false}) {
     return Padding(
       padding: EdgeInsets.only(bottom: isLast ? 0 : 14.0),
@@ -416,7 +461,6 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
     );
   }
 
-  /// Modern List Card matching the styling found in VehicleListCard
   Widget _buildModernListCard({
     required IconData icon,
     required Color iconColor,
@@ -437,7 +481,6 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Tinted Icon Container
           Container(
             width: 44,
             height: 44,
@@ -448,7 +491,6 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
             child: Icon(icon, size: 22, color: iconColor),
           ),
           const SizedBox(width: 12),
-          // Content
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -472,9 +514,9 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                       Text(
                         trailingValue,
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 14,
                           fontWeight: FontWeight.w900,
-                          color: iconColor, // Use the primary theme color of the card for the value
+                          color: iconColor,
                         ),
                       ),
                   ],
@@ -490,7 +532,6 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                // Modern Status Pill
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,

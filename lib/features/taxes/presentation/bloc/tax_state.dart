@@ -16,6 +16,11 @@ class TaxExportSuccess extends TaxState {
   TaxExportSuccess(this.downloadUrl);
 }
 
+class TaxReceiptReady extends TaxState {
+  final String url;
+  TaxReceiptReady(this.url);
+}
+
 class TaxError extends TaxState {
   final String message;
   TaxError(this.message);

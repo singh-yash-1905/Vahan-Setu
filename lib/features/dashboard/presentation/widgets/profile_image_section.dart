@@ -7,9 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 class ProfileImageSection extends StatelessWidget {
   final File? profileImage;
   final VoidCallback? onChangeImage;
-
   const ProfileImageSection({super.key, this.profileImage, this.onChangeImage});
-
   void _viewImage(BuildContext context) {
     if (profileImage == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -17,7 +15,6 @@ class ProfileImageSection extends StatelessWidget {
       );
       return;
     }
-
     showDialog<void>(
       context: context,
       barrierColor: Colors.black87,
@@ -91,9 +88,7 @@ class ProfileImageSection extends StatelessWidget {
             ),
           ),
         ),
-
         const SizedBox(height: 14),
-
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -102,10 +97,7 @@ class ProfileImageSection extends StatelessWidget {
               icon: const Icon(Icons.visibility_rounded, size: 17),
               label: const Text('View Picture'),
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size(
-                  0,
-                  44,
-                ), // Fixes infinite width constraint crash
+                minimumSize: const Size(0, 44),
                 foregroundColor: AppColors.primary,
                 side: BorderSide(
                   color: AppColors.primary.withValues(alpha: 0.45),
@@ -119,18 +111,13 @@ class ProfileImageSection extends StatelessWidget {
                 ),
               ),
             ),
-
             const SizedBox(width: 10),
-
             ElevatedButton.icon(
               onPressed: onChangeImage,
               icon: const Icon(Icons.camera_alt_rounded, size: 17),
               label: Text(profileImage == null ? 'Upload' : 'Change'),
               style: ElevatedButton.styleFrom(
-                minimumSize: const Size(
-                  0,
-                  44,
-                ), // Fixes infinite width constraint crash
+                minimumSize: const Size(0, 44),
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.textLight,
                 elevation: 0,

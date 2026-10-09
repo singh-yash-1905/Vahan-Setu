@@ -28,6 +28,7 @@ class VehicleBloc extends Bloc<VehicleEvent, VehicleState> {
         add(FetchVehicleFastag(event.vehicleId));
         add(FetchVehicleGovernmentCharges(event.vehicleId));
         add(FetchVehicleDocuments(event.vehicleId));
+        add(FetchVehicleFirmsTab()); // Fetch the firms for the new tab
       } catch (e) {
         emit(VehicleError(e.toString()));
       }
@@ -60,7 +61,6 @@ class VehicleBloc extends Bloc<VehicleEvent, VehicleState> {
 
     on<FetchVehicleFastag>((event, emit) async {
       if (state is VehicleDetailLoaded) {
-        // Read state directly inside emit to prevent race conditions
         emit((state as VehicleDetailLoaded).copyWith(isFastagLoading: true));
         try {
           final fastag = await _repository.getVehicleFastag(event.vehicleId);
@@ -135,11 +135,11 @@ class VehicleBloc extends Bloc<VehicleEvent, VehicleState> {
         }
       }
     });
+
     on<UpdateVehicleFastag>((event, emit) async {
       if (state is VehicleDetailLoaded) {
         final currentState = state as VehicleDetailLoaded;
         emit(currentState.copyWith(isFastagUpdating: true));
-
         try {
           final updatedFastag = await _repository.updateVehicleFastag(
             event.vehicleId,
@@ -153,8 +153,66 @@ class VehicleBloc extends Bloc<VehicleEvent, VehicleState> {
           );
         } catch (e) {
           emit(currentState.copyWith(isFastagUpdating: false));
-          // Optionally emit a side-effect error state here if needed
         }
+      }
+    });
+
+    // --- NEW: Handle fetching firms specifically for the Vehicle Details Tab ---
+    on<FetchVehicleFirmsTab>((event, emit) async {
+      if (state is VehicleDetailLoaded) {
+        emit((state as VehicleDetailLoaded).copyWith(isFirmsLoading: true));
+        try {
+          final firms = await _repository.getFirms();
+          if (state is VehicleDetailLoaded) {
+            emit(
+              (state as VehicleDetailLoaded).copyWith(
+                firms: firms,
+                isFirmsLoading: false,
+              ),
+            );
+          }
+        } catch (e) {
+          if (state is VehicleDetailLoaded) {
+            emit(
+              (state as VehicleDetailLoaded).copyWith(isFirmsLoading: false),
+            );
+          }
+        }
+      }
+    });
+
+    // Handle generic firm fetches for standalone screens
+    on<FetchFirms>((event, emit) async {
+      emit(VehicleLoading());
+      try {
+        final firms = await _repository.getFirms(
+          skip: event.skip,
+          limit: event.limit,
+          isActive: event.isActive,
+        );
+        emit(FirmsLoaded(firms));
+      } catch (e) {
+        emit(VehicleError(e.toString()));
+      }
+    });
+
+    on<FetchFirmDetails>((event, emit) async {
+      emit(VehicleLoading());
+      try {
+        final firm = await _repository.getFirmById(event.firmId);
+        emit(FirmDetailLoaded(firm));
+      } catch (e) {
+        emit(VehicleError(e.toString()));
+      }
+    });
+
+    on<DeleteFirm>((event, emit) async {
+      emit(VehicleLoading());
+      try {
+        await _repository.deleteFirm(event.firmId);
+        emit(FirmActionSuccess('Firm deleted successfully'));
+      } catch (e) {
+        emit(VehicleError(e.toString()));
       }
     });
   }

@@ -4,19 +4,20 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:vahan_setu/features/dashboard/data/dashboard_model.dart';
 
 import '../../../../core/theme/app_colors.dart';
-
 import 'dashboard_section_header.dart';
 
 class DashboardDocumentSummary extends StatelessWidget {
   final DashboardModel metrics;
   final VoidCallback onReuploadTap;
   final VoidCallback onExpiringTap;
+  final VoidCallback onExpiredTap;
 
   const DashboardDocumentSummary({
     super.key,
     required this.metrics,
     required this.onReuploadTap,
     required this.onExpiringTap,
+    required this.onExpiredTap,
   });
 
   @override
@@ -31,9 +32,7 @@ class DashboardDocumentSummary extends StatelessWidget {
             icon: Icons.description_rounded,
             color: AppColors.warning,
           ),
-
           const SizedBox(height: 18),
-
           LayoutBuilder(
             builder: (context, constraints) {
               final bool wide = constraints.maxWidth >= 650;
@@ -53,7 +52,7 @@ class DashboardDocumentSummary extends StatelessWidget {
                   subtitle: 'Needs attention',
                   icon: Icons.event_busy_rounded,
                   color: AppColors.error,
-                  onTap: null,
+                  onTap: onExpiredTap,
                 ),
                 _DocumentStatusItem(
                   title: 'Re-upload',

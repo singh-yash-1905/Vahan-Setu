@@ -18,23 +18,42 @@ class DocumentSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isReupload = currentTabIndex == 1;
+    final bool isReupload = currentTabIndex == 2;
+    final bool isExpired = currentTabIndex == 1;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+    final Color totalColor = isExpired
+        ? AppColors.error
+        : isReupload
+        ? AppColors.warning
+        : AppColors.warning;
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.45)),
+      ),
       child: Row(
         children: [
           Expanded(
             child: _SummaryItem(
               value: total,
-              label: isReupload ? 'Requests' : 'Expiring',
+              label: isReupload
+                  ? 'Requests'
+                  : isExpired
+                  ? 'Expired'
+                  : 'Expiring',
               icon: isReupload
                   ? Icons.upload_file_rounded
+                  : isExpired
+                  ? Icons.event_busy_rounded
                   : Icons.warning_amber_rounded,
-              color: isReupload ? AppColors.warning : AppColors.error,
+              color: totalColor,
             ),
           ),
-          _Divider(),
+          const _Divider(),
           Expanded(
             child: _SummaryItem(
               value: pending,
@@ -43,7 +62,7 @@ class DocumentSummary extends StatelessWidget {
               color: AppColors.warning,
             ),
           ),
-          _Divider(),
+          const _Divider(),
           Expanded(
             child: _SummaryItem(
               value: approved,
@@ -74,11 +93,14 @@ class _SummaryItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: 18, color: color),
         const SizedBox(height: 4),
         Text(
           '$value',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w900,
@@ -88,6 +110,9 @@ class _SummaryItem extends StatelessWidget {
         const SizedBox(height: 1),
         Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w700,

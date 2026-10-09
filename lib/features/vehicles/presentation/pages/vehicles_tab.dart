@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:vahan_setu/core/repository/vehicle_repo/vehicle_repository.dart';
+import 'package:vahan_setu/core/widgets/fleet_page_header.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../bloc/vehicle_bloc.dart';
 import '../bloc/vehicle_event.dart';
 import '../bloc/vehicle_state.dart';
 import '../widgets/vehicle_category_filter.dart';
-import '../widgets/vehicle_header.dart';
 import '../widgets/vehicle_list_card.dart';
 import '../widgets/vehicle_stats.dart';
 import 'vehicle_detail_screen.dart';
 
 class VehiclesTab extends StatefulWidget {
-  const VehiclesTab({super.key});
+  final VoidCallback? onMenuTap;
+
+  const VehiclesTab({super.key, this.onMenuTap});
 
   @override
   State<VehiclesTab> createState() => _VehiclesTabState();
@@ -25,6 +27,7 @@ class _VehiclesTabState extends State<VehiclesTab> {
   @override
   void initState() {
     super.initState();
+
     context.read<VehicleBloc>().add(FetchVehicles());
   }
 
@@ -123,58 +126,61 @@ class _VehiclesTabState extends State<VehiclesTab> {
 
     final filteredVehicles = _getFilteredVehicles(vehicles);
 
-    return RefreshIndicator(
-      color: AppColors.accent,
-      backgroundColor: AppColors.surface,
-      onRefresh: () async {
-        _refreshVehicles();
-      },
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverToBoxAdapter(child: VehicleHeader(onRefresh: _refreshVehicles)),
+    return Column(
+      children: [
+        FleetPageHeader(
+          title: 'Fleet Vehicles',
+          subtitle: 'Manage your fleet',
+          onRefresh: _refreshVehicles,
+          onMenuTap: widget.onMenuTap,
+        ),
 
-          SliverToBoxAdapter(
-            child: VehicleStats(
-              total: totalCount,
-              truck: truckCount,
-              trailer: trailerCount,
-              tanker: tankerCount,
-            ),
+        VehicleStats(
+          total: totalCount,
+          truck: truckCount,
+          trailer: trailerCount,
+          tanker: tankerCount,
+        ),
+
+        VehicleCategoryFilter(
+          selectedCategory: _selectedCategory,
+          onCategoryChanged: (category) {
+            setState(() {
+              _selectedCategory = category;
+            });
+          },
+        ),
+
+        Expanded(
+          child: RefreshIndicator(
+            color: AppColors.accent,
+            backgroundColor: AppColors.surface,
+            onRefresh: () async {
+              _refreshVehicles();
+            },
+            child: filteredVehicles.isEmpty
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: const [
+                      SizedBox(height: 300, child: _VehicleEmptyState()),
+                    ],
+                  )
+                : ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
+                    itemCount: filteredVehicles.length,
+                    itemBuilder: (context, index) {
+                      final vehicle = filteredVehicles[index];
+
+                      return VehicleListCard(
+                        vehicle: vehicle,
+                        onTap: () => _openVehicleDetails(vehicle),
+                      );
+                    },
+                  ),
           ),
-
-          SliverToBoxAdapter(
-            child: VehicleCategoryFilter(
-              selectedCategory: _selectedCategory,
-              onCategoryChanged: (category) {
-                setState(() {
-                  _selectedCategory = category;
-                });
-              },
-            ),
-          ),
-
-          if (filteredVehicles.isEmpty)
-            const SliverFillRemaining(
-              hasScrollBody: false,
-              child: _VehicleEmptyState(),
-            )
-          else
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate((context, index) {
-                  final vehicle = filteredVehicles[index];
-
-                  return VehicleListCard(
-                    vehicle: vehicle,
-                    onTap: () => _openVehicleDetails(vehicle),
-                  );
-                }, childCount: filteredVehicles.length),
-              ),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

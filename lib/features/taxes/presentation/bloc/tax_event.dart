@@ -23,3 +23,8 @@ class ExportTaxesEvent extends TaxEvent {
 
   ExportTaxesEvent({this.vehicleId, this.taxType, this.state, this.status});
 }
+
+class OpenTaxReceiptEvent extends TaxEvent {
+  final String filename;
+  OpenTaxReceiptEvent(this.filename);
+}

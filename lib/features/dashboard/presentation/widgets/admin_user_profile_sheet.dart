@@ -1,45 +1,165 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/data/user_model.dart';
 import '../../../auth/presentation/widgets/user_details_card.dart';
 import '../widgets/profile_image_section.dart';
 
-class AdminUserProfileSheet extends StatelessWidget {
+class AdminUserProfileSheet extends StatefulWidget {
   final UserModel user;
   final File? profileImage;
-  final VoidCallback? onPickImage;
 
   const AdminUserProfileSheet({
     super.key,
     required this.user,
     this.profileImage,
-    this.onPickImage,
   });
 
   @override
+  State<AdminUserProfileSheet> createState() => _AdminUserProfileSheetState();
+}
+
+class _AdminUserProfileSheetState extends State<AdminUserProfileSheet> {
+  static const String _imageKey = 'profile_image_path';
+
+  File? _profileImage;
+  bool _isPickingImage = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _profileImage = widget.profileImage;
+
+    _loadSavedImage();
+  }
+
+  Future<void> _loadSavedImage() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedPath = prefs.getString(_imageKey);
+
+      if (savedPath == null || savedPath.isEmpty) {
+        return;
+      }
+
+      final file = File(savedPath);
+
+      if (await file.exists() && mounted) {
+        setState(() {
+          _profileImage = file;
+        });
+      }
+    } catch (_) {
+      // Keep the existing image if loading fails.
+    }
+  }
+
+  Future<void> _pickImage() async {
+    if (_isPickingImage) return;
+
+    setState(() {
+      _isPickingImage = true;
+    });
+
+    try {
+      final ImagePicker picker = ImagePicker();
+
+      final XFile? pickedFile = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
+
+      if (pickedFile == null) {
+        if (mounted) {
+          setState(() {
+            _isPickingImage = false;
+          });
+        }
+        return;
+      }
+
+      final File file = File(pickedFile.path);
+
+      if (!await file.exists()) {
+        if (mounted) {
+          setState(() {
+            _isPickingImage = false;
+          });
+        }
+        return;
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+
+      await prefs.setString(_imageKey, file.path);
+
+      if (!mounted) return;
+
+      setState(() {
+        _profileImage = file;
+        _isPickingImage = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Profile picture updated successfully.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isPickingImage = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to select profile picture: $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: AppColors.background,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+    final screenHeight = MediaQuery.sizeOf(context).height;
+
+    return SafeArea(
+      bottom: false,
       child: Container(
         width: double.infinity,
-        constraints: const BoxConstraints(maxWidth: 450),
+        constraints: BoxConstraints(
+          maxHeight: screenHeight * 0.85,
+          maxWidth: 600,
+        ),
+        decoration: const BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // ------------------------------------------------------------
-            // DIALOG HEADER
-            // ------------------------------------------------------------
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 6),
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border.withValues(alpha: 0.8),
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 12, 10),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -48,15 +168,16 @@ class AdminUserProfileSheet extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.textLight,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      color: AppColors.textLight,
-                    ),
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                    },
+                    icon: const Icon(Icons.close_rounded),
+                    color: AppColors.textSecondary,
+                    splashRadius: 24,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                   ),
@@ -64,25 +185,49 @@ class AdminUserProfileSheet extends StatelessWidget {
               ),
             ),
 
-            // ------------------------------------------------------------
-            // SCROLLABLE CONTENT
-            // ------------------------------------------------------------
+            const Divider(height: 1, color: AppColors.border),
+
             Flexible(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
+                padding: EdgeInsets.only(
+                  left: 20,
+                  right: 20,
+                  top: 24,
+                  bottom: MediaQuery.paddingOf(context).bottom + 24,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    ProfileImageSection(
-                      profileImage: profileImage,
-                      onChangeImage: onPickImage,
+                    Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        ProfileImageSection(
+                          profileImage: _profileImage,
+                          onChangeImage: _isPickingImage ? null : _pickImage,
+                        ),
+
+                        if (_isPickingImage)
+                          Positioned.fill(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Center(
+                                child: CircularProgressIndicator(),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
 
                     const SizedBox(height: 22),
 
                     Text(
-                      user.name.isEmpty ? 'Administrator' : user.name,
+                      widget.user.name.isEmpty
+                          ? 'Administrator'
+                          : widget.user.name,
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -96,7 +241,9 @@ class AdminUserProfileSheet extends StatelessWidget {
                     const SizedBox(height: 6),
 
                     Text(
-                      user.email.isEmpty ? 'No email available' : user.email,
+                      widget.user.email.isEmpty
+                          ? 'No email available'
+                          : widget.user.email,
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -120,9 +267,9 @@ class AdminUserProfileSheet extends StatelessWidget {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          user.role.isEmpty
+                          widget.user.role.isEmpty
                               ? 'ADMINISTRATOR'
-                              : user.role.toUpperCase(),
+                              : widget.user.role.toUpperCase(),
                           style: const TextStyle(
                             color: AppColors.primary,
                             fontSize: 10,
@@ -147,7 +294,7 @@ class AdminUserProfileSheet extends StatelessWidget {
 
                     const SizedBox(height: 10),
 
-                    UserDetailCard(user: user),
+                    UserDetailCard(user: widget.user),
                   ],
                 ),
               ),

@@ -1,55 +1,62 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  // Primary (Reliability, Stability, Structure)
-  static const Color primary = Color(
-    0xFF1E293B,
-  ); // Deep Navy/Slate Blue (softer than black)
-  static const Color primaryDark = Color(
-    0xFF0F172A,
-  ); // Very dark navy for app bars
+  // ------------------------------------------------------------
+  // PRIMARY BRAND
+  // Vibrant emerald / premium forest
+  // ------------------------------------------------------------
 
-  // Accent (Safety, Growth, Action)
-  static const Color accent = Color(
-    0xFF10B981,
-  ); // Bright Emerald Green for buttons
-  static const Color accentDark = Color(
-    0xFF0F766E,
-  ); // Deep Teal for hovered/pressed states
+  static const Color primary = Color(0xFF16865B);
+  static const Color primaryDark = Color(0xFF07553A);
 
-  // Backgrounds & Surfaces (High Contrast)
-  static const Color background = Color(
-    0xFFF1F5F9,
-  ); // Light slate-grey for the main background
-  static const Color surface =
-      Colors.white; // White for cards to pop against the background
+  // Main actions / selected elements
+  static const Color accent = Color(0xFF35B879);
+  static const Color accentDark = Color(0xFF249461);
 
-  // Typography
-  static const Color textPrimary = Color(
-    0xFF0F172A,
-  ); // Dark navy for maximum readability
-  static const Color textSecondary = Color(
-    0xFF64748B,
-  ); // Mid-grey for subtitles
-  static const Color textLight =
-      Colors.white; // Text on primary or accent colors
+  // ------------------------------------------------------------
+  // BACKGROUND / SURFACE
+  // ------------------------------------------------------------
 
-  // Semantic (Status indicators)
-  static const Color success = Color(0xFF10B981); // Emerald (Matches accent)
-  static const Color warning = Color(0xFFF59E0B); // Amber for 'due soon'
-  static const Color error = Color(
-    0xFFEF4444,
-  ); // Red for 'overdue' or 'rejected'
+  static const Color background = Color(0xFFF7FBF9);
+  static const Color surface = Colors.white;
 
-  // Borders
-  static const Color border = Color(0xFFCBD5E1);
-  // Add to AppColors class
-  static const Color cardGreyBg = Color(0xFFF3F4F6);
-  static const Color cardPeachBg = Color(0xFFFFF7ED);
-  static const Color cardRedBg = Color(0xFFFEF2F2);
-  static const Color cardGreenBg = Color(0xFFECFDF5);
+  // ------------------------------------------------------------
+  // TEXT
+  // ------------------------------------------------------------
 
-  static const Color iconPeach = Color(0xFFF97316);
-  static const Color iconRed = Color(0xFFEF4444);
-  static const Color iconGreen = Color(0xFF10B981);
+  static const Color textPrimary = Color(0xFF17382B);
+  static const Color textSecondary = Color(0xFF71847B);
+  static const Color textLight = Colors.white;
+
+  // ------------------------------------------------------------
+  // STATUS COLORS
+  // ------------------------------------------------------------
+
+  static const Color success = Color(0xFF2EAD70);
+  static const Color warning = Color(0xFFF2B84B);
+  static const Color error = Color(0xFFE05252);
+  static const Color orange = Color(0xFFEF8A3D);
+
+  // ------------------------------------------------------------
+  // BORDERS
+  // ------------------------------------------------------------
+
+  static const Color border = Color(0xFFDDEBE4);
+
+  // ------------------------------------------------------------
+  // CARD BACKGROUNDS
+  // ------------------------------------------------------------
+
+  static const Color cardGreyBg = Color(0xFFF4F7F6);
+  static const Color cardPeachBg = Color(0xFFFFF3E8);
+  static const Color cardRedBg = Color(0xFFFFF0F0);
+  static const Color cardGreenBg = Color(0xFFE8F8EF);
+
+  // ------------------------------------------------------------
+  // STATUS / CATEGORY ICONS
+  // ------------------------------------------------------------
+
+  static const Color iconPeach = Color(0xFFEF8A3D);
+  static const Color iconRed = Color(0xFFE05252);
+  static const Color iconGreen = Color(0xFF2EAD70);
 }

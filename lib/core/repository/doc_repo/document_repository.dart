@@ -9,21 +9,108 @@ class DocumentRepository {
 
   DocumentRepository(this._httpClient);
 
+  // GET /api/v1/documents/expiring-soon
   Future<List<DocumentModel>> getExpiringSoonDocuments({int days = 30}) async {
     final url = Uri.parse('${ApiConstants.ngrokUrl}/documents/expiring-soon')
         .replace(queryParameters: {'days': days.toString()});
-    return _fetchDocumentsList(url);
+
+    try {
+      final response = await _httpClient.get(url);
+      final responseData = jsonDecode(response.body);
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = responseData['data'] ?? responseData;
+
+        return data
+            .map((json) => DocumentModel.fromJson(json as Map<String, dynamic>))
+            .toList();
+      }
+
+      if (response.statusCode == 422) {
+        throw Exception(
+          'Validation Error: '
+          '${responseData['detail'] ?? 'Unprocessable Entity'}',
+        );
+      }
+
+      throw Exception(
+        responseData['message'] ??
+            'Failed to fetch documents: ${response.statusCode}',
+      );
+    } catch (e) {
+      throw Exception(e.toString());
+    }
   }
 
-  // Maps to GET /api/v1/documents/reupload-requests
+  // GET /api/v1/documents/expired
+  Future<List<DocumentModel>> getExpiredDocuments() async {
+    final url = Uri.parse('${ApiConstants.ngrokUrl}/documents/expired');
+
+    try {
+      final response = await _httpClient.get(url);
+      final responseData = jsonDecode(response.body);
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = responseData['data'] ?? responseData;
+
+        return data
+            .map((json) => DocumentModel.fromJson(json as Map<String, dynamic>))
+            .toList();
+      }
+
+      if (response.statusCode == 422) {
+        throw Exception(
+          'Validation Error: '
+          '${responseData['detail'] ?? 'Unprocessable Entity'}',
+        );
+      }
+
+      throw Exception(
+        responseData['message'] ??
+            'Failed to fetch expired documents: '
+                '${response.statusCode}',
+      );
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  // GET /api/v1/documents/reupload-requests
   Future<List<DocumentModel>> getReuploadRequests() async {
     final url = Uri.parse(
       '${ApiConstants.ngrokUrl}/documents/reupload-requests',
     );
-    return _fetchDocumentsList(url);
+
+    try {
+      final response = await _httpClient.get(url);
+      final responseData = jsonDecode(response.body);
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = responseData['data'] ?? responseData;
+
+        return data
+            .map((json) => DocumentModel.fromJson(json as Map<String, dynamic>))
+            .toList();
+      }
+
+      if (response.statusCode == 422) {
+        throw Exception(
+          'Validation Error: '
+          '${responseData['detail'] ?? 'Unprocessable Entity'}',
+        );
+      }
+
+      throw Exception(
+        responseData['message'] ??
+            'Failed to fetch reupload requests: '
+                '${response.statusCode}',
+      );
+    } catch (e) {
+      throw Exception(e.toString());
+    }
   }
 
-  // Maps to POST /api/v1/documents/{document_id}/allow-reupload
+  // POST /api/v1/documents/{document_id}/allow-reupload
   Future<void> allowReupload(int documentId) async {
     final url = Uri.parse(
       '${ApiConstants.ngrokUrl}/documents/$documentId/allow-reupload',
@@ -39,7 +126,8 @@ class DocumentRepository {
 
       if (response.statusCode == 422) {
         throw Exception(
-          'Validation Error: ${responseData['detail'] ?? 'Unprocessable Entity'}',
+          'Validation Error: '
+          '${responseData['detail'] ?? 'Unprocessable Entity'}',
         );
       }
 
@@ -52,7 +140,7 @@ class DocumentRepository {
     }
   }
 
-  // Maps to POST /api/v1/documents/{document_id}/reject-reupload
+  // POST /api/v1/documents/{document_id}/reject-reupload
   Future<void> rejectReupload(int documentId) async {
     final url = Uri.parse(
       '${ApiConstants.ngrokUrl}/documents/$documentId/reject-reupload',
@@ -68,7 +156,8 @@ class DocumentRepository {
 
       if (response.statusCode == 422) {
         throw Exception(
-          'Validation Error: ${responseData['detail'] ?? 'Unprocessable Entity'}',
+          'Validation Error: '
+          '${responseData['detail'] ?? 'Unprocessable Entity'}',
         );
       }
 
@@ -81,27 +170,33 @@ class DocumentRepository {
     }
   }
 
-  Future<List<DocumentModel>> _fetchDocumentsList(Uri url) async {
+  // GET /api/v1/documents/file/{filename}
+  Future<String> getDocumentFile(String filename, {String? token}) async {
+    var url = Uri.parse('${ApiConstants.ngrokUrl}/documents/file/$filename');
+
+    if (token != null && token.isNotEmpty) {
+      url = url.replace(queryParameters: {'token': token});
+    }
+
     try {
       final response = await _httpClient.get(url);
       final responseData = jsonDecode(response.body);
 
       if (response.statusCode == 200) {
-        final List<dynamic> data = responseData['data'] ?? responseData;
-        return data
-            .map((json) => DocumentModel.fromJson(json as Map<String, dynamic>))
-            .toList();
+        // Swagger shows it returns a JSON string value
+        return (responseData['data'] ?? responseData).toString();
       }
 
       if (response.statusCode == 422) {
         throw Exception(
-          'Validation Error: ${responseData['detail'] ?? 'Unprocessable Entity'}',
+          'Validation Error: '
+          '${responseData['detail'] ?? 'Unprocessable Entity'}',
         );
       }
 
       throw Exception(
         responseData['message'] ??
-            'Failed to fetch documents: ${response.statusCode}',
+            'Failed to fetch document file: ${response.statusCode}',
       );
     } catch (e) {
       throw Exception(e.toString());

@@ -4,6 +4,7 @@ import 'package:vahan_setu/core/network/api_constants.dart';
 import 'package:vahan_setu/core/network/custom_http_client.dart';
 import 'package:vahan_setu/features/taxes/data/tax_model.dart';
 import 'package:vahan_setu/features/vehicles/data/fast_tag_model.dart';
+import 'package:vahan_setu/features/vehicles/data/firm_model.dart';
 
 import '../../../features/vehicles/data/vehicle_model.dart';
 import '../../../features/vehicles/data/challan_model.dart';
@@ -309,6 +310,105 @@ class VehicleRepository {
       throw Exception(
         responseData['message'] ??
             'Failed to update fastag: ${response.statusCode}',
+      );
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<List<FirmModel>> getFirms({
+    int skip = 0,
+    int limit = 100,
+    bool? isActive,
+  }) async {
+    var url = Uri.parse('${ApiConstants.ngrokUrl}/firms');
+
+    final queryParams = <String, String>{
+      'skip': skip.toString(),
+      'limit': limit.toString(),
+    };
+    if (isActive != null) queryParams['is_active'] = isActive.toString();
+
+    url = url.replace(queryParameters: queryParams);
+
+    try {
+      final response = await _httpClient.get(url);
+      final responseData = jsonDecode(response.body);
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = responseData['data'] ?? responseData;
+        return data
+            .map((json) => FirmModel.fromJson(json as Map<String, dynamic>))
+            .toList();
+      }
+
+      if (response.statusCode == 422) {
+        throw Exception('Validation Error: ${responseData['detail']}');
+      }
+
+      throw Exception(
+        responseData['message'] ??
+            'Failed to fetch firms: ${response.statusCode}',
+      );
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<FirmModel> getFirmById(int firmId) async {
+    final url = Uri.parse('${ApiConstants.ngrokUrl}/firms/$firmId');
+
+    try {
+      final response = await _httpClient.get(url);
+      final responseData = jsonDecode(response.body);
+
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> data =
+            (responseData is Map &&
+                responseData.containsKey('data') &&
+                responseData['data'] != null)
+            ? responseData['data'] as Map<String, dynamic>
+            : responseData as Map<String, dynamic>;
+        return FirmModel.fromJson(data);
+      }
+
+      if (response.statusCode == 422) {
+        throw Exception('Validation Error: ${responseData['detail']}');
+      }
+
+      throw Exception(
+        responseData['message'] ??
+            'Failed to fetch firm details: ${response.statusCode}',
+      );
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<void> deleteFirm(int firmId) async {
+    final url = Uri.parse('${ApiConstants.ngrokUrl}/firms/$firmId');
+
+    try {
+      final response = await _httpClient.delete(
+        url,
+      ); // Assumes your client has .delete()
+
+      // 204 No Content is standard for delete success
+      if (response.statusCode == 200 || response.statusCode == 204) {
+        return;
+      }
+
+      final responseData = response.body.isNotEmpty
+          ? jsonDecode(response.body)
+          : {};
+
+      if (response.statusCode == 422) {
+        throw Exception('Validation Error: ${responseData['detail']}');
+      }
+
+      throw Exception(
+        responseData['message'] ??
+            'Failed to delete firm: ${response.statusCode}',
       );
     } catch (e) {
       throw Exception(e.toString());

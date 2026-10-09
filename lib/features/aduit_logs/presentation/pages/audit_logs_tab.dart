@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:vahan_setu/features/aduit_logs/presentation/widgets/user_details_bottom_sheet.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../auth/presentation/bloc/register_bloc.dart';
+import '../../../../core/widgets/fleet_page_header.dart';
 import '../bloc/audit_log_bloc.dart';
 import '../bloc/audit_log_event.dart';
 import '../bloc/audit_log_state.dart';
 import '../widgets/audit_log_card.dart';
+
+import '../../../dashboard/presentation/widgets/admin_app_drawer.dart';
 
 class AuditLogsTab extends StatefulWidget {
   const AuditLogsTab({super.key});
@@ -17,6 +18,8 @@ class AuditLogsTab extends StatefulWidget {
 }
 
 class _AuditLogsTabState extends State<AuditLogsTab> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
   @override
   void initState() {
     super.initState();
@@ -28,25 +31,6 @@ class _AuditLogsTabState extends State<AuditLogsTab> {
     });
   }
 
-  void _showUserDetails(int userId) {
-    debugPrint('AUDIT LOG: Opening user details for ID: $userId');
-
-    final authBloc = context.read<AuthBloc>();
-
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) {
-        return BlocProvider.value(
-          value: authBloc,
-          child: UserDetailBottomSheet(userId: userId),
-        );
-      },
-    );
-  }
-
   Future<void> _refreshLogs() async {
     context.read<AuditLogBloc>().add(FetchAuditLogs());
   }
@@ -54,55 +38,111 @@ class _AuditLogsTabState extends State<AuditLogsTab> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Audit Logs'),
-        backgroundColor: AppColors.primaryDark,
-        foregroundColor: AppColors.textLight,
-        elevation: 0,
-      ),
+      drawer: const AdminAppDrawer(currentIndex: 6, isRoot: false),
       body: BlocBuilder<AuditLogBloc, AuditLogState>(
         builder: (context, state) {
           if (state is AuditLogLoading) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppColors.accent),
+            return const Column(
+              children: [
+                FleetPageHeader(
+                  title: 'Audit Logs',
+                  subtitle: 'Track system activity',
+                ),
+                Expanded(
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.accent),
+                  ),
+                ),
+              ],
             );
           }
 
           if (state is AuditLogError) {
-            return _ErrorView(message: state.message, onRetry: _refreshLogs);
+            return Column(
+              children: [
+                FleetPageHeader(
+                  title: 'Audit Logs',
+                  subtitle: 'Track system activity',
+                  onMenuTap: () {
+                    _scaffoldKey.currentState?.openDrawer();
+                  },
+                  onRefresh: _refreshLogs,
+                ),
+                Expanded(
+                  child: _ErrorView(
+                    message: state.message,
+                    onRetry: _refreshLogs,
+                  ),
+                ),
+              ],
+            );
           }
 
           if (state is AuditLogsLoaded) {
             if (state.logs.isEmpty) {
-              return const _EmptyLogsView();
+              return Column(
+                children: [
+                  FleetPageHeader(
+                    title: 'Audit Logs',
+                    subtitle: 'Track system activity',
+                    onMenuTap: () {
+                      _scaffoldKey.currentState?.openDrawer();
+                    },
+                    onRefresh: _refreshLogs,
+                  ),
+                  const Expanded(child: _EmptyLogsView()),
+                ],
+              );
             }
 
             return RefreshIndicator(
               color: AppColors.accent,
               onRefresh: _refreshLogs,
-              child: ListView.separated(
+              child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
-                itemCount: state.logs.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  final log = state.logs[index];
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: FleetPageHeader(
+                      title: 'Audit Logs',
+                      subtitle: 'Track system activity',
+                      onMenuTap: () {
+                        _scaffoldKey.currentState?.openDrawer();
+                      },
+                      onRefresh: _refreshLogs,
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.all(16),
+                    sliver: SliverList.separated(
+                      itemCount: state.logs.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final log = state.logs[index];
 
-                  return AuditLogCard(
-                    log: log,
-                    onTap: () {
-                      debugPrint('AUDIT LOG TAB → Opening user ${log.userId}');
-
-                      _showUserDetails(log.userId);
-                    },
-                  );
-                },
+                        return AuditLogCard(log: log);
+                      },
+                    ),
+                  ),
+                ],
               ),
             );
           }
 
-          return const _InitialView();
+          return Column(
+            children: [
+              FleetPageHeader(
+                title: 'Audit Logs',
+                subtitle: 'Track system activity',
+                onMenuTap: () {
+                  _scaffoldKey.currentState?.openDrawer();
+                },
+                onRefresh: _refreshLogs,
+              ),
+              const Expanded(child: _InitialView()),
+            ],
+          );
         },
       ),
     );

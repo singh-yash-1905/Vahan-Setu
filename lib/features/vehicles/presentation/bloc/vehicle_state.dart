@@ -5,6 +5,7 @@ import 'package:vahan_setu/features/vehicles/data/vehicle_document_model.dart';
 import '../../data/vehicle_model.dart';
 import '../../data/challan_model.dart';
 import '../../data/government_charge_model.dart';
+import '../../data/firm_model.dart';
 
 abstract class VehicleState {}
 
@@ -15,6 +16,21 @@ class VehicleLoading extends VehicleState {}
 class VehiclesLoaded extends VehicleState {
   final List<VehicleModel> vehicles;
   VehiclesLoaded(this.vehicles);
+}
+
+class FirmsLoaded extends VehicleState {
+  final List<FirmModel> firms;
+  FirmsLoaded(this.firms);
+}
+
+class FirmDetailLoaded extends VehicleState {
+  final FirmModel firm;
+  FirmDetailLoaded(this.firm);
+}
+
+class FirmActionSuccess extends VehicleState {
+  final String message;
+  FirmActionSuccess(this.message);
 }
 
 class VehicleDetailLoaded extends VehicleState {
@@ -31,6 +47,10 @@ class VehicleDetailLoaded extends VehicleState {
   final TaxModel? specificTax;
   final bool isFastagUpdating;
 
+  // New Fields for the Firms Tab
+  final List<FirmModel>? firms;
+  final bool isFirmsLoading;
+
   VehicleDetailLoaded({
     required this.vehicleDetail,
     this.challans,
@@ -44,6 +64,8 @@ class VehicleDetailLoaded extends VehicleState {
     this.specificTax,
     this.isSpecificTaxLoading = false,
     this.isFastagUpdating = false,
+    this.firms,
+    this.isFirmsLoading = false,
   });
 
   VehicleDetailLoaded copyWith({
@@ -59,6 +81,8 @@ class VehicleDetailLoaded extends VehicleState {
     TaxModel? specificTax,
     bool? isSpecificTaxLoading,
     bool? isFastagUpdating,
+    List<FirmModel>? firms,
+    bool? isFirmsLoading,
   }) {
     return VehicleDetailLoaded(
       vehicleDetail: vehicleDetail ?? this.vehicleDetail,
@@ -73,6 +97,8 @@ class VehicleDetailLoaded extends VehicleState {
       specificTax: specificTax ?? this.specificTax,
       isSpecificTaxLoading: isSpecificTaxLoading ?? this.isSpecificTaxLoading,
       isFastagUpdating: isFastagUpdating ?? this.isFastagUpdating,
+      firms: firms ?? this.firms,
+      isFirmsLoading: isFirmsLoading ?? this.isFirmsLoading,
     );
   }
 }

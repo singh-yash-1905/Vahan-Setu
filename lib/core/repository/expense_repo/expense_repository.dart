@@ -204,4 +204,21 @@ class ExpenseRepository {
       throw Exception(e.toString());
     }
   }
+
+  Future<void> deleteExpense(int expenseId) async {
+    final url = Uri.parse('${ApiConstants.ngrokUrl}/expenses/$expenseId');
+    try {
+      final response = await _httpClient.delete(url);
+      if (response.statusCode == 200 || response.statusCode == 204) return;
+      final responseData = response.body.isNotEmpty
+          ? jsonDecode(response.body)
+          : {};
+      if (response.statusCode == 422) {
+        throw Exception('Validation Error: ${responseData['detail']}');
+      }
+      throw Exception(responseData['message'] ?? 'Failed to delete expense');
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
 }
