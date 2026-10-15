@@ -34,3 +34,15 @@ class UserDetailError extends AuthState {
   final String message;
   UserDetailError(this.message);
 }
+
+class DeviceTokenLoading extends AuthState {}
+
+class DeviceTokenAdded extends AuthState {}
+
+class DeviceTokenRemoved extends AuthState {}
+
+class DeviceTokenError extends AuthState {
+  final String message;
+
+  DeviceTokenError(this.message);
+}

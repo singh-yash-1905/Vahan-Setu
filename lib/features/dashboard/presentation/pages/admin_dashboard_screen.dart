@@ -5,6 +5,7 @@ import 'package:vahan_setu/features/aduit_logs/presentation/pages/audit_logs_scr
 import 'package:vahan_setu/features/dashboard/presentation/pages/dashboard_overview_tab.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../service/notification_service.dart';
 
 import '../../../auth/presentation/bloc/register_bloc.dart';
 import '../../../auth/presentation/bloc/register_event.dart';
@@ -33,6 +34,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   int _currentIndex = 0;
 
   late final List<Widget> _bottomNavPages;
+  late final VoidCallback _notificationListener;
 
   @override
   void initState() {
@@ -49,26 +51,50 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _scaffoldKey.currentState?.openDrawer();
         },
       ),
-
       VehiclesTab(
         onMenuTap: () {
           _scaffoldKey.currentState?.openDrawer();
         },
       ),
-
       ExpensesTab(
         onMenuTap: () {
           _scaffoldKey.currentState?.openDrawer();
         },
       ),
     ];
+
+    _notificationListener = () {
+      final data = NotificationService.pendingNavigation.value;
+
+      if (data == null) return;
+
+      // Consume the navigation request once.
+      NotificationService.pendingNavigation.value = null;
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+
+        _openNotificationDestination(data);
+      });
+    };
+
+    NotificationService.pendingNavigation.addListener(_notificationListener);
+
+    // Handle a notification received before this dashboard was mounted.
+    if (NotificationService.pendingNavigation.value != null) {
+      _notificationListener();
+    }
   }
 
   void _handleNavigation(int destinationIndex, {int? subFilterIndex}) {
-    if (destinationIndex < 3) {
+    // The first three sections use the existing IndexedStack.
+    if (destinationIndex >= 0 && destinationIndex < 3) {
+      if (!mounted) return;
+
       setState(() {
         _currentIndex = destinationIndex;
       });
+
       return;
     }
 
@@ -76,7 +102,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     switch (destinationIndex) {
       case 3:
-        page = const TaxesTab();
+        page = TaxesTab(initialFilterIndex: subFilterIndex ?? 0);
         break;
 
       case 4:
@@ -92,9 +118,107 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         break;
     }
 
-    if (page != null) {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => page!));
+    if (page != null && mounted) {
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => page!));
     }
+  }
+
+  void _openNotificationDestination(Map<String, dynamic> data) {
+    final destination = data['destination']?.toString().toLowerCase();
+
+    final type = data['type']?.toString().toLowerCase() ?? '';
+
+    final tabIndex = int.tryParse(data['tabIndex']?.toString() ?? '');
+
+    int? destinationIndex;
+    int? subFilterIndex = tabIndex;
+
+    switch (destination) {
+      case 'dashboard':
+        destinationIndex = 0;
+        break;
+
+      case 'vehicles':
+        destinationIndex = 1;
+        break;
+
+      case 'expenses':
+        destinationIndex = 2;
+        break;
+
+      case 'taxes':
+        destinationIndex = 3;
+        break;
+
+      case 'documents':
+        destinationIndex = 4;
+        break;
+
+      case 'tanker_reports':
+      case 'tanker-reports':
+        destinationIndex = 5;
+        break;
+
+      case 'audit_logs':
+      case 'audit-logs':
+        destinationIndex = 6;
+        break;
+    }
+
+    // Infer the destination when the payload omits it.
+    if (destinationIndex == null) {
+      if (type.contains('reupload_requested')) {
+        destinationIndex = 4;
+        subFilterIndex = 2;
+      } else if (type.contains('document_expired')) {
+        destinationIndex = 4;
+        subFilterIndex = 1;
+      } else if (type.contains('document_expiring')) {
+        destinationIndex = 4;
+        subFilterIndex = 0;
+      } else if (type.contains('reupload_approved') ||
+          type.contains('reupload_rejected')) {
+        destinationIndex = 4;
+        subFilterIndex = 0;
+      } else if (type.contains('tax')) {
+        destinationIndex = 3;
+      } else if (type.contains('vehicle')) {
+        destinationIndex = 1;
+      } else if (type.contains('expense')) {
+        destinationIndex = 2;
+      }
+    }
+
+    if (destinationIndex == null) {
+      debugPrint('No matching screen for notification. Payload: $data');
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'This notification does not have a supported destination yet.',
+          ),
+        ),
+      );
+
+      return;
+    }
+
+    debugPrint(
+      'Opening notification destination: $destinationIndex, '
+      'subFilterIndex: $subFilterIndex',
+    );
+
+    // Do not popUntil(route.isFirst): it can remove the dashboard
+    // and prevent navigation because the State is no longer mounted.
+    _handleNavigation(destinationIndex, subFilterIndex: subFilterIndex);
+  }
+
+  @override
+  void dispose() {
+    NotificationService.pendingNavigation.removeListener(_notificationListener);
+
+    super.dispose();
   }
 
   @override
@@ -104,7 +228,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         if (state is AuthUnauthenticated) {
           Navigator.pushAndRemoveUntil(
             context,
-            MaterialPageRoute(builder: (_) => const LoginScreen()),
+            MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
             (route) => false,
           );
         }
@@ -112,15 +236,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: Scaffold(
         key: _scaffoldKey,
         backgroundColor: AppColors.background,
-
         drawer: AdminAppDrawer(
           currentIndex: _currentIndex,
           isRoot: true,
           onNavigate: _handleNavigation,
         ),
-
         body: IndexedStack(index: _currentIndex, children: _bottomNavPages),
-
         bottomNavigationBar: AdminBottomNavBar(
           currentIndex: _currentIndex,
           onTap: _handleNavigation,

@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:developer';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -21,7 +25,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-
+  bool _isDeviceTokenRegistrationStarted = false;
   bool _obscurePassword = true;
 
   @override
@@ -47,6 +51,47 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  Future<void> _registerDeviceToken() async {
+    if (_isDeviceTokenRegistrationStarted) return;
+
+    _isDeviceTokenRegistrationStarted = true;
+
+    try {
+      debugPrint('[FCM] Requesting device token...');
+
+      final fcmToken = await FirebaseMessaging.instance.getToken().timeout(
+        const Duration(seconds: 20),
+      );
+
+      debugPrint('[FCM] getToken() completed');
+
+      if (!mounted) {
+        debugPrint('[FCM] Screen disposed; skipping registration');
+        _isDeviceTokenRegistrationStarted = false;
+        return;
+      }
+
+      if (fcmToken == null || fcmToken.isEmpty) {
+        debugPrint('[FCM] Token is null or empty');
+        _isDeviceTokenRegistrationStarted = false;
+        return;
+      }
+
+      log('[FCM] Device token: $fcmToken');
+
+      context.read<AuthBloc>().add(AddDeviceTokenRequested(fcmToken));
+
+      debugPrint('[FCM] AddDeviceTokenRequested dispatched');
+    } on TimeoutException {
+      _isDeviceTokenRegistrationStarted = false;
+      debugPrint('[FCM] getToken() timed out after 20 seconds');
+    } catch (e, stackTrace) {
+      _isDeviceTokenRegistrationStarted = false;
+      debugPrint('[FCM] getToken() failed: $e');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -63,6 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
           }
 
           if (state is AuthAuthenticated) {
+            _registerDeviceToken();
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),

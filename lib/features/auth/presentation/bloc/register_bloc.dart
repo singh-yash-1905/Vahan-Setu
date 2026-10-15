@@ -1,6 +1,9 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/repository/auth_repo/register_repository.dart';
+import '../../../../service/notification_service.dart';
 import 'register_event.dart';
 import 'register_state.dart';
 
@@ -8,13 +11,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final AuthRepository authRepository;
 
   AuthBloc(this.authRepository) : super(AuthInitial()) {
-    // All event handlers MUST be registered strictly inside this constructor
     on<LoginRequested>(_onLoginRequested);
     on<RegisterRequested>(_onRegisterRequested);
     on<LogoutRequested>(_onLogoutRequested);
     on<FetchAdminProfile>(_onFetchAdminProfile);
     on<ChangePasswordRequested>(_onChangePasswordRequested);
     on<FetchUserByIdEvent>(_onFetchUserById);
+    on<AddDeviceTokenRequested>(_onAddDeviceToken);
+    on<RemoveDeviceTokenRequested>(_onRemoveDeviceToken);
   }
 
   Future<void> _onLoginRequested(
@@ -22,8 +26,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Emitter<AuthState> emit,
   ) async {
     emit(AuthLoading());
+
     try {
-      // Executing the actual login network call
       await authRepository.login(email: event.email, password: event.password);
       emit(AuthAuthenticated());
     } catch (e) {
@@ -36,8 +40,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Emitter<AuthState> emit,
   ) async {
     emit(AuthLoading());
+
     try {
-      // Map the UI dropdown role exactly to what the API expects
       final String apiRole = event.role == 'Admin (Auditor & Approver)'
           ? 'admin'
           : event.role.toLowerCase();
@@ -53,7 +57,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
       emit(AuthAuthenticated());
     } catch (e) {
-      // Cleans up standard dart exception prefixes for cleaner UI SnackBars
       emit(AuthError(e.toString().replaceAll('Exception: ', '')));
     }
   }
@@ -65,14 +68,39 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(AuthLoading());
 
     try {
-      // Clears the securely stored tokens
-      await authRepository.logout();
-    } catch (_) {
-      // Force unauthenticated state even if local storage deletion throws an error
-    }
+      // Remove this device's token while the auth token is still available.
+      try {
+        final deviceToken = await FirebaseMessaging.instance.getToken().timeout(
+          const Duration(seconds: 10),
+        );
 
-    // Emits unauthenticated state so the UI kicks the user back to the login screen
-    emit(AuthUnauthenticated());
+        if (deviceToken != null && deviceToken.isNotEmpty) {
+          await authRepository
+              .removeDeviceToken(deviceToken)
+              .timeout(const Duration(seconds: 10));
+
+          debugPrint('[FCM] Device token removed from backend.');
+        }
+      } catch (e) {
+        // Do not block local logout if the backend is unavailable.
+        debugPrint('[FCM] Backend token removal failed: $e');
+      }
+
+      // The repository clears auth_token and refresh_token in its finally.
+      await authRepository.logout();
+    } catch (e) {
+      debugPrint('[AUTH] Logout error: $e');
+    } finally {
+      // Prevent pending notification taps and local notifications from
+      // carrying over into the logged-out session.
+      try {
+        await NotificationService.clearForLogout();
+      } catch (e) {
+        debugPrint('[FCM] Local notification cleanup failed: $e');
+      }
+
+      emit(AuthUnauthenticated());
+    }
   }
 
   Future<void> _onFetchAdminProfile(
@@ -83,7 +111,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       final user = await authRepository.getCurrentUser();
       emit(AuthProfileLoaded(user));
     } catch (e) {
-      // Fallback to error if profile fetch fails
       emit(AuthError(e.toString().replaceAll('Exception: ', '')));
     }
   }
@@ -93,6 +120,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Emitter<AuthState> emit,
   ) async {
     emit(AuthLoading());
+
     try {
       await authRepository.changePassword(
         oldPassword: event.oldPassword,
@@ -109,11 +137,40 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Emitter<AuthState> emit,
   ) async {
     emit(UserDetailLoading());
+
     try {
       final user = await authRepository.getUserById(event.userId);
       emit(UserDetailLoaded(user));
     } catch (e) {
       emit(UserDetailError(e.toString().replaceAll('Exception: ', '')));
+    }
+  }
+
+  Future<void> _onAddDeviceToken(
+    AddDeviceTokenRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    emit(DeviceTokenLoading());
+
+    try {
+      await authRepository.addDeviceToken(event.deviceToken);
+      emit(DeviceTokenAdded());
+    } catch (e) {
+      emit(DeviceTokenError(e.toString().replaceAll('Exception: ', '')));
+    }
+  }
+
+  Future<void> _onRemoveDeviceToken(
+    RemoveDeviceTokenRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    emit(DeviceTokenLoading());
+
+    try {
+      await authRepository.removeDeviceToken(event.deviceToken);
+      emit(DeviceTokenRemoved());
+    } catch (e) {
+      emit(DeviceTokenError(e.toString().replaceAll('Exception: ', '')));
     }
   }
 }

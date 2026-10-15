@@ -42,3 +42,15 @@ class FetchUserByIdEvent extends AuthEvent {
   final int userId;
   FetchUserByIdEvent(this.userId);
 }
+
+class AddDeviceTokenRequested extends AuthEvent {
+  final String deviceToken;
+
+  AddDeviceTokenRequested(this.deviceToken);
+}
+
+class RemoveDeviceTokenRequested extends AuthEvent {
+  final String deviceToken;
+
+  RemoveDeviceTokenRequested(this.deviceToken);
+}

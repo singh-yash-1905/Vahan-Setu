@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "698164762660",
+    "project_id": "vahaan-setu-admin",
+    "storage_bucket": "vahaan-setu-admin.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:698164762660:android:b2b36e1c7ca3f22c5da0b1",
+        "android_client_info": {
+          "package_name": "com.example.vahan_setu"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAnD3lkB_luo8tr4dd9opCRzfMUqoTbnhY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:developer';
+import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:vahan_setu/core/network/api_constants.dart';
@@ -311,6 +312,62 @@ class AuthRepository {
       log('❌ GET USER ERROR: $e', name: 'AuthRepository');
 
       throw Exception(e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Future<void> addDeviceToken(String deviceToken) async {
+    final url = Uri.parse('${ApiConstants.ngrokUrl}/users/device-token');
+    final body = {
+      "device_token": deviceToken,
+      "platform": Platform.isIOS ? "ios" : "android",
+    };
+
+    try {
+      final response = await _httpClient.post(url, body: jsonEncode(body));
+      if (response.statusCode == 201 || response.statusCode == 200) return;
+
+      final responseData = response.body.isNotEmpty
+          ? jsonDecode(response.body)
+          : {};
+      if (response.statusCode == 422) {
+        throw Exception(
+          'Validation Error: ${responseData['detail'] ?? 'Invalid payload'}',
+        );
+      }
+      throw Exception(
+        responseData['message'] ??
+            'Failed to register device token: ${response.statusCode}',
+      );
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<void> removeDeviceToken(String deviceToken) async {
+    final url = Uri.parse('${ApiConstants.ngrokUrl}/users/device-token');
+    final body = {
+      "device_token": deviceToken,
+      "platform": Platform.isIOS ? "ios" : "android",
+    };
+
+    try {
+      final response = await _httpClient.delete(url, body: jsonEncode(body));
+      if (response.statusCode == 200 || response.statusCode == 204) return;
+
+      final responseData = response.body.isNotEmpty
+          ? jsonDecode(response.body)
+          : {};
+      if (response.statusCode == 422) {
+        throw Exception(
+          'Validation Error: ${responseData['detail'] ?? 'Invalid payload'}',
+        );
+      }
+      throw Exception(
+        responseData['message'] ??
+            'Failed to remove device token: ${response.statusCode}',
+      );
+    } catch (e) {
+      throw Exception(e.toString());
     }
   }
 }
