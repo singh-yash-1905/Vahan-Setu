@@ -20,7 +20,7 @@ class TankerReportRepository {
     int? year,
     int? vehicleId,
   }) async {
-    var url = Uri.parse('${ApiConstants.ngrokUrl}/tanker-reports');
+    var url = Uri.parse('${ApiConstants.productionUrl}/tanker-reports');
 
     final queryParams = <String, String>{
       'skip': skip.toString(),
@@ -60,7 +60,9 @@ class TankerReportRepository {
   }
 
   Future<TankerReportModel> getTankerReportById(int reportId) async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/tanker-reports/$reportId');
+    final url = Uri.parse(
+      '${ApiConstants.productionUrl}/tanker-reports/$reportId',
+    );
 
     try {
       final response = await _httpClient.get(url);
@@ -95,7 +97,7 @@ class TankerReportRepository {
     int? vehicleId,
     String? ulPoint,
   }) async {
-    var url = Uri.parse('${ApiConstants.ngrokUrl}/tanker-reports/export');
+    var url = Uri.parse('${ApiConstants.productionUrl}/tanker-reports/export');
 
     final queryParams = <String, String>{};
     if (month != null) queryParams['month'] = month.toString();

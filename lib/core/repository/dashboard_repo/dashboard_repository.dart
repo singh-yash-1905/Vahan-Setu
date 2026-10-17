@@ -10,7 +10,7 @@ class DashboardRepository {
   DashboardRepository(this._httpClient);
 
   Future<DashboardModel> getDashboardMetrics() async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/admin/dashboard');
+    final url = Uri.parse('${ApiConstants.productionUrl}/admin/dashboard');
 
     try {
       final response = await _httpClient.get(url);

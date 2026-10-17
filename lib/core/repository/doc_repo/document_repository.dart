@@ -11,8 +11,9 @@ class DocumentRepository {
 
   // GET /api/v1/documents/expiring-soon
   Future<List<DocumentModel>> getExpiringSoonDocuments({int days = 30}) async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/documents/expiring-soon')
-        .replace(queryParameters: {'days': days.toString()});
+    final url = Uri.parse(
+      '${ApiConstants.productionUrl}/documents/expiring-soon',
+    ).replace(queryParameters: {'days': days.toString()});
 
     try {
       final response = await _httpClient.get(url);
@@ -44,7 +45,7 @@ class DocumentRepository {
 
   // GET /api/v1/documents/expired
   Future<List<DocumentModel>> getExpiredDocuments() async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/documents/expired');
+    final url = Uri.parse('${ApiConstants.productionUrl}/documents/expired');
 
     try {
       final response = await _httpClient.get(url);
@@ -78,7 +79,7 @@ class DocumentRepository {
   // GET /api/v1/documents/reupload-requests
   Future<List<DocumentModel>> getReuploadRequests() async {
     final url = Uri.parse(
-      '${ApiConstants.ngrokUrl}/documents/reupload-requests',
+      '${ApiConstants.productionUrl}/documents/reupload-requests',
     );
 
     try {
@@ -113,7 +114,7 @@ class DocumentRepository {
   // POST /api/v1/documents/{document_id}/allow-reupload
   Future<void> allowReupload(int documentId) async {
     final url = Uri.parse(
-      '${ApiConstants.ngrokUrl}/documents/$documentId/allow-reupload',
+      '${ApiConstants.productionUrl}/documents/$documentId/allow-reupload',
     );
 
     try {
@@ -143,7 +144,7 @@ class DocumentRepository {
   // POST /api/v1/documents/{document_id}/reject-reupload
   Future<void> rejectReupload(int documentId) async {
     final url = Uri.parse(
-      '${ApiConstants.ngrokUrl}/documents/$documentId/reject-reupload',
+      '${ApiConstants.productionUrl}/documents/$documentId/reject-reupload',
     );
 
     try {
@@ -172,7 +173,9 @@ class DocumentRepository {
 
   // GET /api/v1/documents/file/{filename}
   Future<String> getDocumentFile(String filename, {String? token}) async {
-    var url = Uri.parse('${ApiConstants.ngrokUrl}/documents/file/$filename');
+    var url = Uri.parse(
+      '${ApiConstants.productionUrl}/documents/file/$filename',
+    );
 
     if (token != null && token.isNotEmpty) {
       url = url.replace(queryParameters: {'token': token});

@@ -17,7 +17,7 @@ class VehicleRepository {
   VehicleRepository(this._httpClient);
 
   Future<List<VehicleModel>> getVehicles() async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/vehicles')
+    final url = Uri.parse('${ApiConstants.productionUrl}/vehicles')
         .replace(queryParameters: {'skip': '0', 'limit': '100'});
 
     try {
@@ -47,7 +47,7 @@ class VehicleRepository {
   }
 
   Future<VehicleModel> getVehicleById(int vehicleId) async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/vehicles/$vehicleId');
+    final url = Uri.parse('${ApiConstants.productionUrl}/vehicles/$vehicleId');
 
     try {
       final response = await _httpClient.get(url);
@@ -84,7 +84,7 @@ class VehicleRepository {
 
   Future<List<ChallanModel>> getVehicleChallans(int vehicleId) async {
     final url = Uri.parse(
-      '${ApiConstants.ngrokUrl}/vehicles/$vehicleId/challans',
+      '${ApiConstants.productionUrl}/vehicles/$vehicleId/challans',
     );
 
     try {
@@ -117,7 +117,7 @@ class VehicleRepository {
 
   Future<FastagModel?> getVehicleFastag(int vehicleId) async {
     final url = Uri.parse(
-      '${ApiConstants.ngrokUrl}/vehicles/$vehicleId/fastag',
+      '${ApiConstants.productionUrl}/vehicles/$vehicleId/fastag',
     );
 
     try {
@@ -148,7 +148,7 @@ class VehicleRepository {
     int vehicleId,
   ) async {
     final url = Uri.parse(
-      '${ApiConstants.ngrokUrl}/vehicles/$vehicleId/government-charges',
+      '${ApiConstants.productionUrl}/vehicles/$vehicleId/government-charges',
     );
 
     try {
@@ -184,7 +184,7 @@ class VehicleRepository {
 
   Future<List<VehicleDocumentModel>> getVehicleDocuments(int vehicleId) async {
     final url = Uri.parse(
-      '${ApiConstants.ngrokUrl}/documents/vehicle/$vehicleId',
+      '${ApiConstants.productionUrl}/documents/vehicle/$vehicleId',
     );
 
     try {
@@ -220,7 +220,7 @@ class VehicleRepository {
 
   Future<TaxModel?> getVehicleTaxById(int vehicleId, int taxId) async {
     final url = Uri.parse(
-      '${ApiConstants.ngrokUrl}/vehicles/$vehicleId/taxes/$taxId',
+      '${ApiConstants.productionUrl}/vehicles/$vehicleId/taxes/$taxId',
     );
 
     try {
@@ -255,7 +255,7 @@ class VehicleRepository {
   }
 
   Future<void> deleteVehicle(int vehicleId) async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/vehicles/$vehicleId');
+    final url = Uri.parse('${ApiConstants.productionUrl}/vehicles/$vehicleId');
 
     try {
       final response = await _httpClient.delete(url);
@@ -285,7 +285,7 @@ class VehicleRepository {
     Map<String, dynamic> updateData,
   ) async {
     final url = Uri.parse(
-      '${ApiConstants.ngrokUrl}/vehicles/$vehicleId/fastag',
+      '${ApiConstants.productionUrl}/vehicles/$vehicleId/fastag',
     );
 
     try {
@@ -321,7 +321,7 @@ class VehicleRepository {
     int limit = 100,
     bool? isActive,
   }) async {
-    var url = Uri.parse('${ApiConstants.ngrokUrl}/firms');
+    var url = Uri.parse('${ApiConstants.productionUrl}/firms');
 
     final queryParams = <String, String>{
       'skip': skip.toString(),
@@ -356,7 +356,7 @@ class VehicleRepository {
   }
 
   Future<FirmModel> getFirmById(int firmId) async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/firms/$firmId');
+    final url = Uri.parse('${ApiConstants.productionUrl}/firms/$firmId');
 
     try {
       final response = await _httpClient.get(url);
@@ -386,7 +386,7 @@ class VehicleRepository {
   }
 
   Future<void> deleteFirm(int firmId) async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/firms/$firmId');
+    final url = Uri.parse('${ApiConstants.productionUrl}/firms/$firmId');
 
     try {
       final response = await _httpClient.delete(

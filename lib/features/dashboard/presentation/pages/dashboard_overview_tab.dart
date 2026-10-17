@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:vahan_setu/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:vahan_setu/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:vahan_setu/features/dashboard/presentation/bloc/dashboard_state.dart';
+
+// Import the Notification BLoC to trigger the compliance scan
+import 'package:vahan_setu/features/notifications/presentation/bloc/notification_bloc.dart';
+import 'package:vahan_setu/features/notifications/presentation/bloc/notification_event.dart';
 
 import 'package:vahan_setu/features/dashboard/presentation/widgets/dashboard_document_summary.dart';
 import 'package:vahan_setu/features/dashboard/presentation/widgets/dashboard_fleet_overview.dart';
@@ -29,7 +34,7 @@ class _DashboardOverviewTabState extends State<DashboardOverviewTab> {
   @override
   void initState() {
     super.initState();
-
+    // Intentionally only fetching metrics on init so the scan doesn't spam on every tab switch
     context.read<DashboardBloc>().add(FetchDashboardMetrics());
   }
 
@@ -38,7 +43,28 @@ class _DashboardOverviewTabState extends State<DashboardOverviewTab> {
   }
 
   Future<void> _refreshDashboard() async {
-    context.read<DashboardBloc>().add(FetchDashboardMetrics());
+    // 1. Check SharedPreferences to see if we already scanned today
+    final prefs = await SharedPreferences.getInstance();
+    final String today = DateTime.now().toIso8601String().substring(
+      0,
+      10,
+    ); // Format: YYYY-MM-DD
+    final String? lastScanDate = prefs.getString('last_compliance_scan_date');
+
+    // 2. Only trigger compliance scan if it hasn't run today
+    if (lastScanDate != today) {
+      if (mounted) {
+        context.read<NotificationBloc>().add(
+          TriggerComplianceScanEvent(days: 7),
+        );
+      }
+      await prefs.setString('last_compliance_scan_date', today);
+    }
+
+    // 3. Always fetch the updated dashboard metrics on refresh
+    if (mounted) {
+      context.read<DashboardBloc>().add(FetchDashboardMetrics());
+    }
   }
 
   Widget _buildHeader() {
@@ -285,11 +311,7 @@ class _DashboardOverviewTabState extends State<DashboardOverviewTab> {
                                 vertical: 12,
                               ),
                             ),
-                            onPressed: () {
-                              context.read<DashboardBloc>().add(
-                                FetchDashboardMetrics(),
-                              );
-                            },
+                            onPressed: _refreshDashboard, // DRY: Reusing the same refresh logic
                             icon: const Icon(Icons.refresh_rounded),
                             label: const Text('Retry'),
                           ),

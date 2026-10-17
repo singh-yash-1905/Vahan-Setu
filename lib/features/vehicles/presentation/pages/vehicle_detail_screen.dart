@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../data/vehicle_model.dart';
@@ -10,8 +9,12 @@ import '../bloc/vehicle_state.dart';
 
 class VehicleDetailScreen extends StatefulWidget {
   final VehicleModel vehicle;
-
-  const VehicleDetailScreen({super.key, required this.vehicle});
+  final int initialTabIndex;
+  const VehicleDetailScreen({
+    super.key,
+    required this.vehicle,
+    this.initialTabIndex = 0,
+  });
 
   @override
   State<VehicleDetailScreen> createState() => _VehicleDetailScreenState();
@@ -28,6 +31,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 6,
+      initialIndex: widget.initialTabIndex.clamp(0, 5),
       child: Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(

@@ -20,7 +20,7 @@ class ExpenseRepository {
     int? tripId,
     String? dateFrom,
   }) async {
-    var url = Uri.parse('${ApiConstants.ngrokUrl}/expenses');
+    var url = Uri.parse('${ApiConstants.productionUrl}/expenses');
 
     final queryParams = <String, String>{
       'skip': skip.toString(),
@@ -58,7 +58,7 @@ class ExpenseRepository {
   }
 
   Future<ExpenseModel> getExpenseById(int expenseId) async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/expenses/$expenseId');
+    final url = Uri.parse('${ApiConstants.productionUrl}/expenses/$expenseId');
 
     try {
       final response = await _httpClient.get(url);
@@ -95,7 +95,7 @@ class ExpenseRepository {
     int? vehicleId,
     int? firmId,
   }) async {
-    var url = Uri.parse('${ApiConstants.ngrokUrl}/financials/profit-loss');
+    var url = Uri.parse('${ApiConstants.productionUrl}/financials/profit-loss');
 
     final queryParams = <String, String>{};
     if (dateFrom != null) queryParams['date_from'] = dateFrom;
@@ -133,7 +133,7 @@ class ExpenseRepository {
     int? vehicleId,
     int? firmId,
   }) async {
-    var url = Uri.parse('${ApiConstants.ngrokUrl}/financials/log-book');
+    var url = Uri.parse('${ApiConstants.productionUrl}/financials/log-book');
 
     final queryParams = <String, String>{};
     if (dateFrom != null) queryParams['date_from'] = dateFrom;
@@ -174,7 +174,7 @@ class ExpenseRepository {
     int? vehicleId,
     int? firmId,
   }) async {
-    var url = Uri.parse('${ApiConstants.ngrokUrl}/financials/export');
+    var url = Uri.parse('${ApiConstants.productionUrl}/financials/export');
 
     final queryParams = <String, String>{};
     if (dateFrom != null) queryParams['date_from'] = dateFrom;
@@ -206,7 +206,7 @@ class ExpenseRepository {
   }
 
   Future<void> deleteExpense(int expenseId) async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/expenses/$expenseId');
+    final url = Uri.parse('${ApiConstants.productionUrl}/expenses/$expenseId');
     try {
       final response = await _httpClient.delete(url);
       if (response.statusCode == 200 || response.statusCode == 204) return;

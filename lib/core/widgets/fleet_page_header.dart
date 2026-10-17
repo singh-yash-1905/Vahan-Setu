@@ -24,9 +24,9 @@ class FleetPageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: AppColors.primaryDark,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
       ),
       child: SafeArea(
         bottom: false,
@@ -79,14 +79,10 @@ class FleetPageHeader extends StatelessWidget {
               const SizedBox(width: 4),
             ],
 
-            // Notification bell and unread badge.
-            ValueListenableBuilder<List<Map<String, dynamic>>>(
-              valueListenable: NotificationService.notifications,
-              builder: (context, items, _) {
-                final unreadCount = items
-                    .where((item) => item['read'] != true)
-                    .length;
-
+            // Uses the unread count from the backend inbox.
+            ValueListenableBuilder<int>(
+              valueListenable: NotificationService.serverUnreadCount,
+              builder: (context, unreadCount, _) {
                 return Material(
                   color: Colors.white.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(11),

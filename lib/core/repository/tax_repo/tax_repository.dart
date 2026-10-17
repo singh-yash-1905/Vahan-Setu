@@ -17,7 +17,7 @@ class TaxRepository {
     String? state,
     String? status,
   }) async {
-    var url = Uri.parse('${ApiConstants.ngrokUrl}/admin/taxes');
+    var url = Uri.parse('${ApiConstants.productionUrl}/admin/taxes');
 
     final queryParams = <String, String>{};
 
@@ -46,19 +46,19 @@ class TaxRepository {
   }
 
   Future<List<TaxModel>> getDueSoonTaxes() async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/admin/taxes/due-soon');
+    final url = Uri.parse('${ApiConstants.productionUrl}/admin/taxes/due-soon');
 
     return _fetchTaxes(url);
   }
 
   Future<List<TaxModel>> getOverdueTaxes() async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/admin/taxes/overdue');
+    final url = Uri.parse('${ApiConstants.productionUrl}/admin/taxes/overdue');
 
     return _fetchTaxes(url);
   }
 
   Future<List<TaxModel>> getExpiredTaxes() async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/admin/taxes/expired');
+    final url = Uri.parse('${ApiConstants.productionUrl}/admin/taxes/expired');
 
     return _fetchTaxes(url);
   }
@@ -69,7 +69,7 @@ class TaxRepository {
     String? state,
     String? status,
   }) async {
-    var url = Uri.parse('${ApiConstants.ngrokUrl}/admin/taxes/export');
+    var url = Uri.parse('${ApiConstants.productionUrl}/admin/taxes/export');
 
     final queryParams = <String, String>{};
 
@@ -128,8 +128,9 @@ class TaxRepository {
     String filename, {
     required String token,
   }) async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/taxes/receipt/$filename')
-        .replace(queryParameters: {'token': token});
+    final url = Uri.parse(
+      '${ApiConstants.productionUrl}/taxes/receipt/$filename',
+    ).replace(queryParameters: {'token': token});
 
     try {
       final response = await _httpClient.get(url);

@@ -21,7 +21,7 @@ class AuthRepository {
     required String phone,
     required String role,
   }) async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/auth/register');
+    final url = Uri.parse('${ApiConstants.productionUrl}/auth/register');
 
     final body = {
       "access_code": accessCode,
@@ -59,7 +59,7 @@ class AuthRepository {
   }
 
   Future<void> login({required String email, required String password}) async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/auth/login');
+    final url = Uri.parse('${ApiConstants.productionUrl}/auth/login');
 
     final body = {"email": email, "password": password};
 
@@ -121,7 +121,7 @@ class AuthRepository {
 
       // Send refresh token as query parameter
       final url = Uri.parse(
-        '${ApiConstants.ngrokUrl}/auth/refresh?refresh_token=$storedRefreshToken',
+        '${ApiConstants.productionUrl}/auth/refresh?refresh_token=$storedRefreshToken',
       );
 
       final response = await _httpClient.post(url);
@@ -168,7 +168,7 @@ class AuthRepository {
   }
 
   Future<UserModel> getCurrentUser() async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/auth/me');
+    final url = Uri.parse('${ApiConstants.productionUrl}/auth/me');
 
     try {
       final response = await _httpClient.get(url);
@@ -201,7 +201,7 @@ class AuthRepository {
   }
 
   Future<void> logout() async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/auth/logout');
+    final url = Uri.parse('${ApiConstants.productionUrl}/auth/logout');
 
     try {
       // 1. Invalidate the session on the server first
@@ -232,7 +232,7 @@ class AuthRepository {
     required String oldPassword,
     required String newPassword,
   }) async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/auth/change-password');
+    final url = Uri.parse('${ApiConstants.productionUrl}/auth/change-password');
     final body = {"old_password": oldPassword, "new_password": newPassword};
 
     try {
@@ -258,7 +258,7 @@ class AuthRepository {
   }
 
   Future<UserModel> getUserById(int userId) async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/users/$userId');
+    final url = Uri.parse('${ApiConstants.productionUrl}/users/$userId');
 
     try {
       log('👤 FETCHING USER: $userId', name: 'AuthRepository');
@@ -316,7 +316,7 @@ class AuthRepository {
   }
 
   Future<void> addDeviceToken(String deviceToken) async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/users/device-token');
+    final url = Uri.parse('${ApiConstants.productionUrl}/users/device-token');
     final body = {
       "device_token": deviceToken,
       "platform": Platform.isIOS ? "ios" : "android",
@@ -344,7 +344,7 @@ class AuthRepository {
   }
 
   Future<void> removeDeviceToken(String deviceToken) async {
-    final url = Uri.parse('${ApiConstants.ngrokUrl}/users/device-token');
+    final url = Uri.parse('${ApiConstants.productionUrl}/users/device-token');
     final body = {
       "device_token": deviceToken,
       "platform": Platform.isIOS ? "ios" : "android",

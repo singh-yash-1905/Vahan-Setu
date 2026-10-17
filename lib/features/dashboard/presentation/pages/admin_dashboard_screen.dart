@@ -125,10 +125,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   void _openNotificationDestination(Map<String, dynamic> data) {
+    // 1. SAFELY close any open screens (like NotificationCenter) on top of the dashboard.
+    // Using ModalRoute.of(context) ensures we stop exactly at the dashboard
+    // without unmounting it.
+    final dashboardRoute = ModalRoute.of(context);
+    if (dashboardRoute != null) {
+      Navigator.of(context).popUntil((route) => route == dashboardRoute);
+    }
+
+    // Close the drawer if it is open
+    if (_scaffoldKey.currentState?.isDrawerOpen == true) {
+      _scaffoldKey.currentState?.closeDrawer();
+    }
+
     final destination = data['destination']?.toString().toLowerCase();
-
     final type = data['type']?.toString().toLowerCase() ?? '';
-
     final tabIndex = int.tryParse(data['tabIndex']?.toString() ?? '');
 
     int? destinationIndex;
@@ -138,28 +149,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       case 'dashboard':
         destinationIndex = 0;
         break;
-
       case 'vehicles':
         destinationIndex = 1;
         break;
-
       case 'expenses':
         destinationIndex = 2;
         break;
-
       case 'taxes':
         destinationIndex = 3;
         break;
-
       case 'documents':
         destinationIndex = 4;
         break;
-
       case 'tanker_reports':
       case 'tanker-reports':
         destinationIndex = 5;
         break;
-
       case 'audit_logs':
       case 'audit-logs':
         destinationIndex = 6;
@@ -209,15 +214,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       'subFilterIndex: $subFilterIndex',
     );
 
-    // Do not popUntil(route.isFirst): it can remove the dashboard
-    // and prevent navigation because the State is no longer mounted.
-    _handleNavigation(destinationIndex, subFilterIndex: subFilterIndex);
+    // 2. Add a slight delay to allow the pop animation to finish before switching tabs or pushing
+    Future.delayed(const Duration(milliseconds: 150), () {
+      if (mounted) {
+        _handleNavigation(destinationIndex!, subFilterIndex: subFilterIndex);
+      }
+    });
   }
 
   @override
   void dispose() {
     NotificationService.pendingNavigation.removeListener(_notificationListener);
-
     super.dispose();
   }
 

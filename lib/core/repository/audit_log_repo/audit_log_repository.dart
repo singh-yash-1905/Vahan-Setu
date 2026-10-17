@@ -14,7 +14,7 @@ class AuditLogRepository {
     int limit = 100,
     String? action,
   }) async {
-    var url = Uri.parse('${ApiConstants.ngrokUrl}/reports/audit-logs');
+    var url = Uri.parse('${ApiConstants.productionUrl}/reports/audit-logs');
 
     final queryParams = <String, String>{
       'skip': skip.toString(),

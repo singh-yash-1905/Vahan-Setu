@@ -29,6 +29,8 @@ import 'features/tanker_reports/presentation/bloc/tanker_report_bloc.dart';
 import 'features/taxes/presentation/bloc/tax_bloc.dart';
 import 'features/vehicles/presentation/bloc/vehicle_bloc.dart';
 import 'service/notification_service.dart';
+import 'core/repository/notification_repo/notification_repository.dart';
+import 'features/notifications/presentation/bloc/notification_bloc.dart';
 
 // Handles messages received while the app is in the background.
 @pragma('vm:entry-point')
@@ -100,6 +102,9 @@ class VahanSetuApp extends StatelessWidget {
         RepositoryProvider<AuditLogRepository>(
           create: (_) => AuditLogRepository(httpClient),
         ),
+        RepositoryProvider<NotificationRepository>(
+          create: (_) => NotificationRepository(httpClient),
+        ),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -130,6 +135,10 @@ class VahanSetuApp extends StatelessWidget {
           BlocProvider<AuditLogBloc>(
             create: (context) =>
                 AuditLogBloc(context.read<AuditLogRepository>()),
+          ),
+          BlocProvider<NotificationBloc>(
+            create: (context) =>
+                NotificationBloc(context.read<NotificationRepository>()),
           ),
         ],
         child: MaterialApp(

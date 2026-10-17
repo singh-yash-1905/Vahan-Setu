@@ -18,16 +18,19 @@ class VehiclesTab extends StatefulWidget {
   const VehiclesTab({super.key, this.onMenuTap});
 
   @override
-  State<VehiclesTab> createState() => _VehiclesTabState();
+  State<VehiclesTab> createState() => VehiclesTabState();
 }
 
-class _VehiclesTabState extends State<VehiclesTab> {
+class VehiclesTabState extends State<VehiclesTab> {
   String _selectedCategory = 'ALL';
+
+  int? _pendingNotificationVehicleId;
+  int _pendingNotificationTabIndex = 0;
+  bool _notificationNavigationScheduled = false;
 
   @override
   void initState() {
     super.initState();
-
     context.read<VehicleBloc>().add(FetchVehicles());
   }
 
@@ -35,13 +38,77 @@ class _VehiclesTabState extends State<VehiclesTab> {
     context.read<VehicleBloc>().add(FetchVehicles());
   }
 
-  void _openVehicleDetails(dynamic vehicle) {
+  // Called by AdminDashboardScreen when a vehicle notification is tapped.
+  void openVehicleFromNotification(int vehicleId, {int initialTabIndex = 0}) {
+    _pendingNotificationVehicleId = vehicleId;
+    _pendingNotificationTabIndex = initialTabIndex;
+
+    final state = context.read<VehicleBloc>().state;
+
+    if (state is VehiclesLoaded) {
+      _scheduleNotificationNavigation(state.vehicles);
+    } else {
+      context.read<VehicleBloc>().add(FetchVehicles());
+    }
+  }
+
+  void _scheduleNotificationNavigation(List<dynamic> vehicles) {
+    if (_pendingNotificationVehicleId == null ||
+        _notificationNavigationScheduled) {
+      return;
+    }
+
+    _notificationNavigationScheduled = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      final requestedVehicleId = _pendingNotificationVehicleId;
+
+      if (requestedVehicleId == null) {
+        _notificationNavigationScheduled = false;
+        return;
+      }
+
+      dynamic matchingVehicle;
+
+      for (final vehicle in vehicles) {
+        if (int.tryParse(vehicle.id.toString()) == requestedVehicleId) {
+          matchingVehicle = vehicle;
+          break;
+        }
+      }
+
+      final tabIndex = _pendingNotificationTabIndex;
+
+      _pendingNotificationVehicleId = null;
+      _notificationNavigationScheduled = false;
+
+      if (matchingVehicle == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'The vehicle from this notification could not be found.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      _openVehicleDetails(matchingVehicle, initialTabIndex: tabIndex);
+    });
+  }
+
+  void _openVehicleDetails(dynamic vehicle, {int initialTabIndex = 0}) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => BlocProvider<VehicleBloc>(
           create: (context) => VehicleBloc(context.read<VehicleRepository>()),
-          child: VehicleDetailScreen(vehicle: vehicle),
+          child: VehicleDetailScreen(
+            vehicle: vehicle,
+            initialTabIndex: initialTabIndex,
+          ),
         ),
       ),
     );
@@ -95,6 +162,10 @@ class _VehiclesTabState extends State<VehiclesTab> {
           }
 
           if (state is VehiclesLoaded) {
+            if (_pendingNotificationVehicleId != null) {
+              _scheduleNotificationNavigation(state.vehicles);
+            }
+
             return _buildContent(state.vehicles);
           }
 
@@ -134,14 +205,12 @@ class _VehiclesTabState extends State<VehiclesTab> {
           onRefresh: _refreshVehicles,
           onMenuTap: widget.onMenuTap,
         ),
-
         VehicleStats(
           total: totalCount,
           truck: truckCount,
           trailer: trailerCount,
           tanker: tankerCount,
         ),
-
         VehicleCategoryFilter(
           selectedCategory: _selectedCategory,
           onCategoryChanged: (category) {
@@ -150,7 +219,6 @@ class _VehiclesTabState extends State<VehiclesTab> {
             });
           },
         ),
-
         Expanded(
           child: RefreshIndicator(
             color: AppColors.accent,
