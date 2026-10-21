@@ -1,5 +1,3 @@
-import 'dart:developer';
-
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -32,14 +30,17 @@ import 'service/notification_service.dart';
 import 'core/repository/notification_repo/notification_repository.dart';
 import 'features/notifications/presentation/bloc/notification_bloc.dart';
 
-// Handles messages received while the app is in the background.
+// Handles FCM messages received while the app is in the background.
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
 
-  log('Background FCM message: ${message.messageId}');
-
-  await NotificationService.recordBackgroundMessage(message);
+    await NotificationService.recordBackgroundMessage(message);
+    // ignore: empty_catches
+  } catch (error) {}
 }
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -47,16 +48,19 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize the existing Firebase project.
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
 
-  // Register the background handler before runApp().
-  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
-  // Initialize notification listeners and FCM diagnostics.
-  await NotificationService().initialize();
+    await NotificationService().initialize();
+  } catch (error) {
+    // Keep startup diagnostics visible rather than silently hiding errors.
+    rethrow;
+  }
 
-  // Existing system UI configuration.
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: AppColors.primaryDark,

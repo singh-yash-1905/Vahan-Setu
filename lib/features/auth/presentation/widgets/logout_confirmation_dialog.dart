@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../bloc/register_bloc.dart'; // Adjust if named auth_bloc.dart
-import '../bloc/register_event.dart'; // Adjust if named auth_event.dart
+import '../bloc/register_bloc.dart';
+import '../bloc/register_event.dart';
 
 class LogoutConfirmationDialog extends StatelessWidget {
   const LogoutConfirmationDialog({super.key});

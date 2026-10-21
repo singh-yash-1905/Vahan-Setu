@@ -1,3 +1,5 @@
+// ignore_for_file: empty_catches
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -22,11 +24,15 @@ class NotificationService {
     importance: Importance.high,
   );
 
-  // Locally stored FCM notification history.
+  static const InitializationSettings _initializationSettings =
+      InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        iOS: DarwinInitializationSettings(),
+      );
+
   static final ValueNotifier<List<Map<String, dynamic>>> notifications =
       ValueNotifier([]);
 
-  // Unread count from the backend notification inbox.
   static final ValueNotifier<int> serverUnreadCount = ValueNotifier(0);
 
   static void updateServerUnreadCount(int count) {
@@ -44,221 +50,122 @@ class NotificationService {
 
   Future<void> initialize() async {
     if (_initialized) {
-      debugPrint('[FCM] NotificationService already initialized.');
       return;
     }
 
-    debugPrint('[FCM] Initializing NotificationService...');
+    try {
+      await _loadNotifications();
+    } catch (error) {}
 
-    await _loadNotifications();
+    try {
+      await _fcm.requestPermission(alert: true, badge: true, sound: true);
+    } catch (error) {}
 
-    final permissionSettings = await _fcm.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    final token = await getFcmToken();
 
-    debugPrint(
-      '[FCM] Notification authorization status: '
-      '${permissionSettings.authorizationStatus}',
-    );
+    if (token == null || token.isEmpty) {
+    } else {}
 
-    await getFcmToken();
+    _fcm.onTokenRefresh.listen((newToken) async {
+      try {
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.setString(_fcmTokenStorageKey, newToken);
+      } catch (error) {}
+    }, onError: (Object error) {});
 
-    _fcm.onTokenRefresh.listen(
-      (newToken) async {
-        debugPrint('[FCM] FCM token refreshed.');
+    try {
+      await _localNotifications.initialize(
+        settings: _initializationSettings,
+        onDidReceiveNotificationResponse: (response) {
+          _handleNotificationTap(response.payload);
+        },
+      );
 
-        try {
-          final preferences = await SharedPreferences.getInstance();
-          await preferences.setString(_fcmTokenStorageKey, newToken);
-          debugPrint('[FCM] Refreshed token saved locally.');
-        } catch (error, stackTrace) {
-          debugPrint('[FCM] Failed to save refreshed token: $error');
-          debugPrintStack(stackTrace: stackTrace);
-        }
-      },
-      onError: (Object error) {
-        debugPrint('[FCM] Token refresh stream error: $error');
-      },
-    );
+      await _createNotificationChannel(_localNotifications);
+    } catch (error) {}
 
-    const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-      iOS: DarwinInitializationSettings(),
-    );
+    // FOREGROUND: Explicitly display an Android local notification.
+    FirebaseMessaging.onMessage.listen((message) async {
+      try {
+        final hasSession = await _hasAuthenticatedSession();
 
-    await _localNotifications.initialize(
-      settings: settings,
-      onDidReceiveNotificationResponse: (response) {
-        debugPrint('[FCM] Local notification tapped.');
-        _handleNotificationTap(response.payload);
-      },
-    );
-
-    await _localNotifications
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >()
-        ?.createNotificationChannel(_channel);
-
-    debugPrint('[FCM] Local notification channel initialized: ${_channel.id}');
-
-    FirebaseMessaging.onMessage.listen(
-      (message) async {
-        debugPrint('========== FOREGROUND FCM MESSAGE RECEIVED ==========');
-        debugPrint('[FCM] Message ID: ${message.messageId ?? "null"}');
-        debugPrint('[FCM] Data keys: ${message.data.keys.toList()}');
-        debugPrint(
-          '[FCM] Contains notification payload: '
-          '${message.notification != null}',
-        );
-        debugPrint(
-          '[FCM] Notification title: '
-          '${message.notification?.title ?? "null"}',
-        );
-        debugPrint(
-          '[FCM] Notification body present: '
-          '${message.notification?.body?.isNotEmpty == true}',
-        );
-
-        try {
-          final hasSession = await _hasAuthenticatedSession();
-
-          debugPrint('[FCM] Authenticated session exists: $hasSession');
-
-          if (!hasSession) {
-            debugPrint(
-              '[FCM] Message ignored because no authenticated session exists.',
-            );
-            return;
-          }
-
-          final notification = message.notification;
-
-          final data = <String, dynamic>{
-            ...message.data,
-            'title': notification?.title ?? 'Vahan Setu Notification',
-            'body': notification?.body ?? '',
-            'messageId': message.messageId ?? '',
-          };
-
-          await _saveNotification(data);
-          debugPrint('[FCM] Notification saved to local history.');
-
-          if (notification == null) {
-            debugPrint(
-              '[FCM] No notification payload received. '
-              'The existing handler will not display a local notification '
-              'for this data-only message.',
-            );
-            return;
-          }
-
-          debugPrint('[FCM] Attempting to display local notification...');
-
-          await _localNotifications.show(
-            id:
-                message.messageId?.hashCode ??
-                DateTime.now().millisecondsSinceEpoch.remainder(2147483647),
-            title: notification.title ?? 'Vahan Setu Notification',
-            body: notification.body ?? '',
-            notificationDetails: NotificationDetails(
-              android: AndroidNotificationDetails(
-                _channel.id,
-                _channel.name,
-                channelDescription: _channel.description,
-                importance: Importance.high,
-                priority: Priority.high,
-              ),
-              iOS: const DarwinNotificationDetails(),
-            ),
-            payload: jsonEncode(data),
-          );
-
-          debugPrint('[FCM] Local notification displayed successfully.');
-        } catch (error, stackTrace) {
-          debugPrint('[FCM] Foreground message processing failed: $error');
-          debugPrintStack(stackTrace: stackTrace);
+        if (!hasSession) {
+          return;
         }
 
-        debugPrint('========== END FOREGROUND FCM MESSAGE ==========');
-      },
-      onError: (Object error) {
-        debugPrint('[FCM] Foreground message stream error: $error');
-      },
-    );
+        final data = _buildMessageData(message);
 
-    FirebaseMessaging.onMessageOpenedApp.listen(
-      (message) async {
-        debugPrint('[FCM] App opened by tapping an FCM notification.');
+        await _saveNotification(data);
 
-        try {
-          if (!await _hasAuthenticatedSession()) {
-            debugPrint(
-              '[FCM] Notification tap ignored: no authenticated session.',
-            );
-            pendingNavigation.value = null;
-            return;
-          }
+        await _showLocalNotification(plugin: _localNotifications, data: data);
+      } catch (error) {}
+    }, onError: (Object error) {});
 
-          final data = _messageToData(message);
-          await _saveNotification(data);
-
-          if (await _hasAuthenticatedSession()) {
-            _handleNotificationData(data);
-          }
-        } catch (error, stackTrace) {
-          debugPrint('[FCM] Failed to handle notification tap: $error');
-          debugPrintStack(stackTrace: stackTrace);
+    // BACKGROUND: Called when the user taps an FCM tray notification.
+    FirebaseMessaging.onMessageOpenedApp.listen((message) async {
+      try {
+        if (!await _hasAuthenticatedSession()) {
+          pendingNavigation.value = null;
+          return;
         }
-      },
-      onError: (Object error) {
-        debugPrint('[FCM] Notification-open stream error: $error');
-      },
-    );
 
-    final initialMessage = await _fcm.getInitialMessage();
-
-    if (initialMessage != null) {
-      debugPrint('[FCM] App launched from a notification.');
-
-      if (await _hasAuthenticatedSession()) {
-        final data = _messageToData(initialMessage);
+        final data = _buildMessageData(message);
         await _saveNotification(data);
 
         if (await _hasAuthenticatedSession()) {
           _handleNotificationData(data);
         }
-      } else {
-        pendingNavigation.value = null;
+      } catch (error) {}
+    }, onError: (Object error) {});
+
+    // TERMINATED: FCM notification launched the application.
+    try {
+      final initialMessage = await _fcm.getInitialMessage();
+
+      if (initialMessage != null) {
+        if (await _hasAuthenticatedSession()) {
+          final data = _buildMessageData(initialMessage);
+          await _saveNotification(data);
+
+          if (await _hasAuthenticatedSession()) {
+            _handleNotificationData(data);
+          }
+        } else {
+          pendingNavigation.value = null;
+        }
+      } else {}
+    } catch (error) {}
+
+    // TERMINATED: Local notification launched the application.
+    try {
+      final launchDetails = await _localNotifications
+          .getNotificationAppLaunchDetails();
+
+      final launchResponse = launchDetails?.notificationResponse;
+
+      if (launchDetails?.didNotificationLaunchApp == true &&
+          launchResponse?.payload != null &&
+          launchResponse!.payload!.isNotEmpty) {
+        await _handleNotificationTap(launchResponse.payload);
       }
-    }
+    } catch (error) {}
 
     _initialized = true;
-    debugPrint('[FCM] NotificationService initialization complete.');
   }
 
   Future<String?> getFcmToken() async {
     try {
-      debugPrint('[FCM] Requesting current FCM token...');
-
       final token = await _fcm.getToken();
 
       if (token == null || token.isEmpty) {
-        debugPrint('[FCM] Current FCM token is null or empty.');
         return null;
       }
 
       final preferences = await SharedPreferences.getInstance();
       await preferences.setString(_fcmTokenStorageKey, token);
 
-      debugPrint('[FCM] Current FCM token retrieved and saved locally.');
-
       return token;
-    } catch (error, stackTrace) {
-      debugPrint('[FCM] Failed to retrieve current FCM token: $error');
-      debugPrintStack(stackTrace: stackTrace);
+    } catch (error) {
       return null;
     }
   }
@@ -268,7 +175,6 @@ class NotificationService {
       final preferences = await SharedPreferences.getInstance();
       return preferences.getString(_fcmTokenStorageKey);
     } catch (error) {
-      debugPrint('[FCM] Failed to read saved FCM token: $error');
       return null;
     }
   }
@@ -279,16 +185,96 @@ class NotificationService {
     try {
       const storage = FlutterSecureStorage();
       final token = await storage.read(key: 'auth_token');
+
       return token != null && token.isNotEmpty;
     } catch (error) {
-      debugPrint('[FCM] Failed to check authenticated session: $error');
       return false;
     }
   }
 
-  static Future<void> clearForLogout() async {
-    debugPrint('[FCM] Clearing local notification data for logout.');
+  static Future<void> _createNotificationChannel(
+    FlutterLocalNotificationsPlugin plugin,
+  ) async {
+    await plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.createNotificationChannel(_channel);
+  }
 
+  static String? _nonEmptyString(dynamic value) {
+    if (value == null) return null;
+
+    final result = value.toString().trim();
+
+    return result.isEmpty ? null : result;
+  }
+
+  static Map<String, dynamic> _buildMessageData(RemoteMessage message) {
+    final title =
+        _nonEmptyString(message.notification?.title) ??
+        _nonEmptyString(message.data['title']) ??
+        'Vahan Setu Notification';
+
+    final body =
+        _nonEmptyString(message.notification?.body) ??
+        _nonEmptyString(message.data['body']) ??
+        _nonEmptyString(message.data['message']) ??
+        'You have a new notification.';
+
+    return {
+      ...message.data,
+      'title': title,
+      'body': body,
+      'messageId':
+          message.messageId ?? DateTime.now().microsecondsSinceEpoch.toString(),
+    };
+  }
+
+  static int _notificationId(Map<String, dynamic> data) {
+    final messageId = _nonEmptyString(data['messageId']);
+
+    if (messageId != null) {
+      return messageId.hashCode & 0x7fffffff;
+    }
+
+    return DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
+  }
+
+  static Future<void> _showLocalNotification({
+    required FlutterLocalNotificationsPlugin plugin,
+    required Map<String, dynamic> data,
+  }) async {
+    final title = _nonEmptyString(data['title']) ?? 'Vahan Setu Notification';
+
+    final body =
+        _nonEmptyString(data['body']) ?? 'You have a new notification.';
+
+    await plugin.show(
+      id: _notificationId(data),
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channel.id,
+          _channel.name,
+          channelDescription: _channel.description,
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: '@mipmap/ic_launcher',
+          playSound: true,
+        ),
+        iOS: const DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+        ),
+      ),
+      payload: jsonEncode(data),
+    );
+  }
+
+  static Future<void> clearForLogout() async {
     pendingNavigation.value = null;
     updateServerUnreadCount(0);
     notifications.value = [];
@@ -300,30 +286,13 @@ class NotificationService {
       final preferences = await SharedPreferences.getInstance();
       await preferences.remove(_fcmTokenStorageKey);
       await preferences.remove(_storageKey);
-
-      debugPrint('[FCM] Local notifications cleared and FCM token deleted.');
-    } catch (error, stackTrace) {
-      debugPrint('[FCM] Failed to clear notification data: $error');
-      debugPrintStack(stackTrace: stackTrace);
-    }
-  }
-
-  Map<String, dynamic> _messageToData(RemoteMessage message) {
-    return {
-      ...message.data,
-      'title': message.notification?.title ?? 'Vahan Setu Notification',
-      'body': message.notification?.body ?? '',
-      'messageId': message.messageId ?? '',
-    };
+    } catch (error) {}
   }
 
   Future<void> _handleNotificationTap(String? payload) async {
-    debugPrint('[FCM] Handling local notification tap.');
-
     if (!await _hasAuthenticatedSession() ||
         payload == null ||
         payload.isEmpty) {
-      debugPrint('[FCM] Notification tap ignored: missing session or payload.');
       pendingNavigation.value = null;
       return;
     }
@@ -336,16 +305,10 @@ class NotificationService {
       } else {
         pendingNavigation.value = null;
       }
-    } catch (error, stackTrace) {
-      debugPrint('[FCM] Failed to decode notification payload: $error');
-      debugPrintStack(stackTrace: stackTrace);
-    }
+    } catch (error) {}
   }
 
   static void _handleNotificationData(Map<String, dynamic> data) {
-    debugPrint('========== SAVING PENDING ROUTE ==========');
-    debugPrint('Payload keys: ${data.keys.toList()}');
-
     pendingNavigation.value = data;
   }
 
@@ -364,32 +327,29 @@ class NotificationService {
             .map((item) => Map<String, dynamic>.from(item))
             .toList();
       }
-    } catch (error, stackTrace) {
-      debugPrint('[FCM] Failed to load notification history: $error');
-      debugPrintStack(stackTrace: stackTrace);
-    }
+    } catch (error) {}
   }
 
   Future<void> _saveNotification(Map<String, dynamic> data) async {
     if (!await _hasAuthenticatedSession()) {
-      debugPrint('[FCM] Skipping local save: no authenticated session.');
       return;
     }
 
     final messageId = data['messageId']?.toString();
 
     if (messageId != null &&
+        messageId.isNotEmpty &&
         notifications.value.any(
           (item) => item['messageId']?.toString() == messageId,
         )) {
-      debugPrint('[FCM] Duplicate notification ignored.');
       return;
     }
 
     final entry = <String, dynamic>{
       ...data,
-      'messageId':
-          messageId ?? DateTime.now().microsecondsSinceEpoch.toString(),
+      'messageId': messageId != null && messageId.isNotEmpty
+          ? messageId
+          : DateTime.now().microsecondsSinceEpoch.toString(),
       'timestamp': DateTime.now().toIso8601String(),
       'read': false,
     };
@@ -408,13 +368,9 @@ class NotificationService {
       final preferences = await SharedPreferences.getInstance();
 
       await preferences.setString(_storageKey, jsonEncode(notifications.value));
-    } catch (error, stackTrace) {
-      debugPrint('[FCM] Failed to persist notification history: $error');
-      debugPrintStack(stackTrace: stackTrace);
-    }
+    } catch (error) {}
   }
 
-  // Count for the locally stored FCM history only.
   static int get unreadCount =>
       notifications.value.where((item) => item['read'] != true).length;
 
@@ -423,6 +379,7 @@ class NotificationService {
       if (item['messageId']?.toString() == messageId) {
         return {...item, 'read': true};
       }
+
       return item;
     }).toList();
 
@@ -442,25 +399,13 @@ class NotificationService {
       final preferences = await SharedPreferences.getInstance();
 
       await preferences.setString(_storageKey, jsonEncode(notifications.value));
-    } catch (error, stackTrace) {
-      debugPrint('[FCM] Failed to persist notification changes: $error');
-      debugPrintStack(stackTrace: stackTrace);
-    }
+    } catch (error) {}
   }
 
+  @pragma('vm:entry-point')
   static Future<void> recordBackgroundMessage(RemoteMessage message) async {
     try {
-      debugPrint('[FCM] Background handler received a message.');
-      debugPrint('[FCM] Background message ID: ${message.messageId ?? "null"}');
-      debugPrint(
-        '[FCM] Background message contains notification payload: '
-        '${message.notification != null}',
-      );
-
       if (!await _hasAuthenticatedSession()) {
-        debugPrint(
-          '[FCM] Background message ignored: no authenticated session.',
-        );
         return;
       }
 
@@ -468,39 +413,40 @@ class NotificationService {
 
       if (!await _hasAuthenticatedSession()) return;
 
-      final data = <String, dynamic>{
-        ...message.data,
-        'title': message.notification?.title ?? 'Vahan Setu Notification',
-        'body': message.notification?.body ?? '',
-        'messageId':
-            message.messageId ??
-            DateTime.now().microsecondsSinceEpoch.toString(),
-      };
-
+      final data = _buildMessageData(message);
       final id = data['messageId'].toString();
 
-      if (notifications.value.any(
+      final isDuplicate = notifications.value.any(
         (item) => item['messageId']?.toString() == id,
-      )) {
-        debugPrint('[FCM] Duplicate background message ignored.');
-        return;
-      }
+      );
 
-      notifications.value = [
-        {...data, 'timestamp': DateTime.now().toIso8601String(), 'read': false},
-        ...notifications.value,
-      ];
+      if (!isDuplicate) {
+        notifications.value = [
+          {
+            ...data,
+            'timestamp': DateTime.now().toIso8601String(),
+            'read': false,
+          },
+          ...notifications.value,
+        ];
 
-      if (notifications.value.length > 200) {
-        notifications.value = notifications.value.take(200).toList();
-      }
+        if (notifications.value.length > 200) {
+          notifications.value = notifications.value.take(200).toList();
+        }
 
-      await _persistStaticNotifications();
-      debugPrint('[FCM] Background message saved to local history.');
-    } catch (error, stackTrace) {
-      debugPrint('[FCM] Failed to process background message: $error');
-      debugPrintStack(stackTrace: stackTrace);
-    }
+        await _persistStaticNotifications();
+      } else {}
+
+      if (message.notification == null) {
+        final backgroundPlugin = FlutterLocalNotificationsPlugin();
+
+        await backgroundPlugin.initialize(settings: _initializationSettings);
+
+        await _createNotificationChannel(backgroundPlugin);
+
+        await _showLocalNotification(plugin: backgroundPlugin, data: data);
+      } else {}
+    } catch (error) {}
   }
 
   static Future<void> _loadBackgroundHistoryIfNeeded() async {

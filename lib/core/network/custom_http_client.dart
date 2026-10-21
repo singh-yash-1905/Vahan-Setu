@@ -11,42 +11,54 @@ class CustomHttpClient extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    // 1. Read the current access token
-    final token = await _storage.read(key: 'auth_token');
+    try {
+      // 1. Read the current access token.
+      final token = await _storage.read(key: 'auth_token');
 
-    // 2. Inject default headers
-    request.headers['Content-Type'] ??= 'application/json';
-    request.headers['Accept'] ??= 'application/json';
+      // 2. Inject default headers.
+      request.headers['Content-Type'] ??= 'application/json';
+      request.headers['Accept'] ??= 'application/json';
 
-    // 3. Inject Authorization header if token exists
-    if (token != null && !request.headers.containsKey('Authorization')) {
-      request.headers['Authorization'] = 'Bearer $token';
-    }
-
-    // 4. Clone the request BEFORE sending so we can retry it if it fails
-    final requestCopy = _copyRequest(request);
-
-    // 5. Send the initial request
-    final response = await _inner.send(request);
-
-    // 6. Check for 401 Unauthorized and ensure we don't infinitely loop on auth routes
-    final isRefreshEndpoint = request.url.path.contains('/auth/refresh');
-    final isLoginEndpoint = request.url.path.contains('/auth/login');
-
-    if (response.statusCode == 401 && !isRefreshEndpoint && !isLoginEndpoint) {
-      final newAccessToken = await _performTokenRefresh();
-
-      if (newAccessToken != null) {
-        // Update the cloned request with the new token and retry transparently
-        requestCopy.headers['Authorization'] = 'Bearer $newAccessToken';
-        return _inner.send(requestCopy);
+      // 3. Inject Authorization header if a token exists.
+      if (token != null &&
+          token.isNotEmpty &&
+          !request.headers.containsKey('Authorization')) {
+        request.headers['Authorization'] = 'Bearer $token';
       }
-    }
 
-    return response;
+      // 4. Log safe request diagnostics without exposing credentials.
+
+      // 5. Clone the request before sending so it can be retried.
+      final requestCopy = _copyRequest(request);
+
+      // 6. Send the initial request.
+      final response = await _inner.send(request);
+
+      // 7. Avoid refresh loops on authentication endpoints.
+      final isRefreshEndpoint = request.url.path.contains('/auth/refresh');
+      final isLoginEndpoint = request.url.path.contains('/auth/login');
+
+      if (response.statusCode == 401 &&
+          !isRefreshEndpoint &&
+          !isLoginEndpoint) {
+        final newAccessToken = await _performTokenRefresh();
+
+        if (newAccessToken != null) {
+          requestCopy.headers['Authorization'] = 'Bearer $newAccessToken';
+
+          final retryResponse = await _inner.send(requestCopy);
+
+          return retryResponse;
+        }
+      }
+
+      return response;
+    } catch (e) {
+      rethrow;
+    }
   }
 
-  /// Calls POST /auth/refresh to exchange the refresh_token for a new access_token
+  /// Calls POST /auth/refresh to exchange the refresh token.
   Future<String?> _performTokenRefresh() async {
     try {
       final storedRefreshToken = await _storage.read(key: 'refresh_token');
@@ -55,9 +67,8 @@ class CustomHttpClient extends http.BaseClient {
         return null;
       }
 
-      final url = Uri.parse(
-        '${ApiConstants.ngrokUrl}/auth/refresh?refresh_token=$storedRefreshToken',
-      );
+      final url = Uri.parse('${ApiConstants.productionUrl}/auth/refresh')
+          .replace(queryParameters: {'refresh_token': storedRefreshToken});
 
       final refreshResponse = await _inner.post(
         url,
@@ -65,34 +76,59 @@ class CustomHttpClient extends http.BaseClient {
       );
 
       if (refreshResponse.statusCode == 200) {
-        final Map<String, dynamic> responseData = jsonDecode(
-          refreshResponse.body,
-        );
+        final decodedResponse = jsonDecode(refreshResponse.body);
 
-        final String? newAccessToken = responseData['access_token'];
-        final String? newRefreshToken = responseData['refresh_token'];
+        if (decodedResponse is! Map<String, dynamic>) {
+          return null;
+        }
 
-        if (newAccessToken != null) {
+        // Support both top-level and enveloped response formats.
+        final dynamic data = decodedResponse['data'];
+        final Map<String, dynamic> responseData = data is Map<String, dynamic>
+            ? data
+            : decodedResponse;
+
+        final dynamic accessTokenValue = responseData['access_token'];
+        final dynamic refreshTokenValue = responseData['refresh_token'];
+
+        final String? newAccessToken = accessTokenValue is String
+            ? accessTokenValue
+            : null;
+
+        final String? newRefreshToken = refreshTokenValue is String
+            ? refreshTokenValue
+            : null;
+
+        if (newAccessToken != null && newAccessToken.isNotEmpty) {
           await _storage.write(key: 'auth_token', value: newAccessToken);
 
-          if (newRefreshToken != null) {
+          if (newRefreshToken != null && newRefreshToken.isNotEmpty) {
             await _storage.write(key: 'refresh_token', value: newRefreshToken);
           }
 
           return newAccessToken;
         }
+
+        return null;
       }
 
-      // If the refresh token itself is expired or invalid, clear the session.
-      await _storage.delete(key: 'auth_token');
-      await _storage.delete(key: 'refresh_token');
+      // Preserve credentials on server errors and transient failures.
+      // Do not clear the session merely because refresh failed.
+
+      // Clear stored credentials only when the backend explicitly
+      // rejects the refresh token as unauthorized.
+      if (refreshResponse.statusCode == 401) {
+        await _storage.delete(key: 'auth_token');
+        await _storage.delete(key: 'refresh_token');
+      }
+
       return null;
     } catch (e) {
       return null;
     }
   }
 
-  /// Helper method to safely duplicate an http.BaseRequest
+  /// Helper method to duplicate an http.BaseRequest.
   http.BaseRequest _copyRequest(http.BaseRequest request) {
     if (request is http.Request) {
       return http.Request(request.method, request.url)
@@ -106,9 +142,15 @@ class CustomHttpClient extends http.BaseClient {
         ..files.addAll(request.files);
     }
 
-    // Fallback for any standard BaseRequest
+    // Fallback for other BaseRequest implementations.
     final copy = http.Request(request.method, request.url);
     copy.headers.addAll(request.headers);
     return copy;
+  }
+
+  @override
+  void close() {
+    _inner.close();
+    super.close();
   }
 }

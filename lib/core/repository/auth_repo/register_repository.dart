@@ -1,8 +1,8 @@
 import 'dart:convert';
-import 'dart:developer';
 import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
 import 'package:vahan_setu/core/network/api_constants.dart';
 import 'package:vahan_setu/core/network/custom_http_client.dart';
 import 'package:vahan_setu/features/auth/data/user_model.dart';
@@ -34,7 +34,6 @@ class AuthRepository {
 
     try {
       final response = await _httpClient.post(url, body: jsonEncode(body));
-      log('📥 REGISTER RESPONSE: ${response.body}', name: 'AuthRepository');
       final responseData = jsonDecode(response.body);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
@@ -61,11 +60,18 @@ class AuthRepository {
   Future<void> login({required String email, required String password}) async {
     final url = Uri.parse('${ApiConstants.productionUrl}/auth/login');
 
-    final body = {"email": email, "password": password};
-
     try {
-      final response = await _httpClient.post(url, body: jsonEncode(body));
-      log('📥 LOGIN RESPONSE: ${response.body}', name: 'AuthRepository');
+      // Bypass _httpClient for login to send strictly as Form-Url-Encoded
+      // FastAPI OAuth2 requires the key to be exactly "username"
+      final response = await http.post(
+        url,
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Accept': 'application/json',
+        },
+        body: {"username": email, "password": password},
+      );
+
       final responseData = jsonDecode(response.body);
 
       if (response.statusCode == 200) {
@@ -76,10 +82,6 @@ class AuthRepository {
           // Save tokens securely
           await _storage.write(key: 'auth_token', value: accessToken);
           await _storage.write(key: 'refresh_token', value: refreshToken);
-
-          // Show tokens in debug console
-          log('🔐 ACCESS TOKEN: $accessToken', name: 'AuthRepository');
-          log('🔄 REFRESH TOKEN: $refreshToken', name: 'AuthRepository');
 
           return;
         } else {
@@ -110,11 +112,6 @@ class AuthRepository {
       // Get saved refresh token
       final storedRefreshToken = await _storage.read(key: 'refresh_token');
 
-      log(
-        '🔄 OLD REFRESH TOKEN: ${storedRefreshToken ?? "No refresh token found"}',
-        name: 'AuthRepository',
-      );
-
       if (storedRefreshToken == null || storedRefreshToken.isEmpty) {
         throw Exception('No refresh token available. Please log in again.');
       }
@@ -125,7 +122,6 @@ class AuthRepository {
       );
 
       final response = await _httpClient.post(url);
-      log('📥 REFRESH RESPONSE: ${response.body}', name: 'AuthRepository');
       final responseData = jsonDecode(response.body);
 
       if (response.statusCode == 200) {
@@ -136,9 +132,6 @@ class AuthRepository {
           // Update stored tokens
           await _storage.write(key: 'auth_token', value: newAccessToken);
           await _storage.write(key: 'refresh_token', value: newRefreshToken);
-
-          log('🔐 NEW ACCESS TOKEN: $newAccessToken', name: 'AuthRepository');
-          log('🔄 NEW REFRESH TOKEN: $newRefreshToken', name: 'AuthRepository');
 
           return;
         } else {
@@ -205,25 +198,14 @@ class AuthRepository {
 
     try {
       // 1. Invalidate the session on the server first
-      final response = await _httpClient.post(url, body: {});
-
-      if (response.statusCode != 200) {
-        log(
-          'Server logout failed with status: ${response.statusCode}',
-          name: 'AuthRepository',
-        );
-      }
-    } catch (e) {
+      await _httpClient.post(url, body: {});
+    } catch (_) {
       // Catch network errors so they don't block the local logout process
-      log('Server logout error: $e', name: 'AuthRepository');
     } finally {
       // 2. Always clear local tokens so the user is logged out of the app,
       // even if the server request fails (e.g., due to no internet).
       await _storage.delete(key: 'auth_token');
       await _storage.delete(key: 'refresh_token');
-
-      log('🚪 ACCESS TOKEN DELETED', name: 'AuthRepository');
-      log('🚪 REFRESH TOKEN DELETED', name: 'AuthRepository');
     }
   }
 
@@ -261,16 +243,7 @@ class AuthRepository {
     final url = Uri.parse('${ApiConstants.productionUrl}/users/$userId');
 
     try {
-      log('👤 FETCHING USER: $userId', name: 'AuthRepository');
-
-      log('🌐 USER URL: $url', name: 'AuthRepository');
-
       final response = await _httpClient.get(url);
-
-      log(
-        '📥 USER RESPONSE [${response.statusCode}]: ${response.body}',
-        name: 'AuthRepository',
-      );
 
       final responseData = jsonDecode(response.body);
 
@@ -309,65 +282,95 @@ class AuthRepository {
                 '${response.statusCode}',
       );
     } catch (e) {
-      log('❌ GET USER ERROR: $e', name: 'AuthRepository');
-
       throw Exception(e.toString().replaceFirst('Exception: ', ''));
     }
   }
 
   Future<void> addDeviceToken(String deviceToken) async {
     final url = Uri.parse('${ApiConstants.productionUrl}/users/device-token');
+
     final body = {
-      "device_token": deviceToken,
-      "platform": Platform.isIOS ? "ios" : "android",
+      'device_token': deviceToken,
+      'platform': Platform.isIOS ? 'ios' : 'android',
     };
 
     try {
-      final response = await _httpClient.post(url, body: jsonEncode(body));
-      if (response.statusCode == 201 || response.statusCode == 200) return;
-
-      final responseData = response.body.isNotEmpty
-          ? jsonDecode(response.body)
-          : {};
-      if (response.statusCode == 422) {
-        throw Exception(
-          'Validation Error: ${responseData['detail'] ?? 'Invalid payload'}',
-        );
-      }
-      throw Exception(
-        responseData['message'] ??
-            'Failed to register device token: ${response.statusCode}',
+      final response = await _httpClient.post(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode(body),
       );
-    } catch (e) {
-      throw Exception(e.toString());
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return;
+      }
+
+      String message =
+          'Failed to register device token: ${response.statusCode}';
+
+      if (response.body.isNotEmpty) {
+        try {
+          final responseData = jsonDecode(response.body);
+
+          if (responseData is Map) {
+            message =
+                responseData['detail']?.toString() ??
+                responseData['message']?.toString() ??
+                message;
+          }
+        } catch (_) {
+          // Keep the status-based message for non-JSON responses.
+        }
+      }
+
+      throw Exception(message);
+    } catch (_) {
+      rethrow;
     }
   }
 
   Future<void> removeDeviceToken(String deviceToken) async {
     final url = Uri.parse('${ApiConstants.productionUrl}/users/device-token');
-    final body = {
-      "device_token": deviceToken,
-      "platform": Platform.isIOS ? "ios" : "android",
-    };
+
+    final body = {'device_token': deviceToken};
 
     try {
-      final response = await _httpClient.delete(url, body: jsonEncode(body));
-      if (response.statusCode == 200 || response.statusCode == 204) return;
-
-      final responseData = response.body.isNotEmpty
-          ? jsonDecode(response.body)
-          : {};
-      if (response.statusCode == 422) {
-        throw Exception(
-          'Validation Error: ${responseData['detail'] ?? 'Invalid payload'}',
-        );
-      }
-      throw Exception(
-        responseData['message'] ??
-            'Failed to remove device token: ${response.statusCode}',
+      final response = await _httpClient.delete(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode(body),
       );
-    } catch (e) {
-      throw Exception(e.toString());
+
+      if (response.statusCode == 200 || response.statusCode == 204) {
+        return;
+      }
+
+      String message = 'Failed to remove device token: ${response.statusCode}';
+
+      if (response.body.isNotEmpty) {
+        try {
+          final responseData = jsonDecode(response.body);
+
+          if (responseData is Map) {
+            message =
+                responseData['detail']?.toString() ??
+                responseData['message']?.toString() ??
+                message;
+          }
+        } catch (_) {
+          // Keep the status-based message for non-JSON responses.
+        }
+      }
+
+      throw Exception(message);
+    } catch (_) {
+      rethrow;
     }
   }
 }

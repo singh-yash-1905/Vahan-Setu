@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,6 +11,9 @@ import 'register_state.dart';
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final AuthRepository authRepository;
+
+  bool _isLoggedIn = false;
+  int _sessionGeneration = 0;
 
   AuthBloc(this.authRepository) : super(AuthInitial()) {
     on<LoginRequested>(_onLoginRequested);
@@ -29,9 +34,60 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
     try {
       await authRepository.login(email: event.email, password: event.password);
+
+      _isLoggedIn = true;
+      final generation = ++_sessionGeneration;
+
       emit(AuthAuthenticated());
+
+      // Start registration in the background so login and navigation
+      // do not wait for the 20-second delay.
+      unawaited(_registerDeviceTokenAfterDelay(generation));
     } catch (e) {
+      _isLoggedIn = false;
       emit(AuthError(e.toString().replaceAll('Exception: ', '')));
+    }
+  }
+
+  Future<void> _registerDeviceTokenAfterDelay(int generation) async {
+    try {
+      debugPrint('[FCM-DIAG] Login successful; waiting 20 seconds...');
+
+      await Future<void>.delayed(const Duration(seconds: 20));
+
+      // Do not register a token if the user logged out during the delay.
+      if (!_isLoggedIn || generation != _sessionGeneration) {
+        debugPrint(
+          '[FCM-DIAG] Registration cancelled: session is no longer active.',
+        );
+        return;
+      }
+
+      debugPrint('[FCM-DIAG] Requesting current FCM token...');
+
+      final deviceToken = await FirebaseMessaging.instance.getToken().timeout(
+        const Duration(seconds: 20),
+      );
+
+      if (!_isLoggedIn || generation != _sessionGeneration) {
+        debugPrint('[FCM-DIAG] Session changed while retrieving token.');
+        return;
+      }
+
+      if (deviceToken == null || deviceToken.isEmpty) {
+        debugPrint('[FCM-DIAG] ERROR: FCM token is empty.');
+        return;
+      }
+
+      debugPrint('[FCM-DIAG] FCM token retrieved successfully.');
+      debugPrint('[FCM-DIAG] Dispatching device-token registration.');
+
+      add(AddDeviceTokenRequested(deviceToken));
+    } on TimeoutException {
+      debugPrint('[FCM-DIAG] ERROR: FCM token request timed out.');
+    } catch (e, stackTrace) {
+      debugPrint('[FCM-DIAG] ERROR registering FCM token: $e');
+      debugPrintStack(stackTrace: stackTrace);
     }
   }
 
@@ -65,10 +121,15 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     LogoutRequested event,
     Emitter<AuthState> emit,
   ) async {
+    // Invalidate any delayed registration immediately.
+    _isLoggedIn = false;
+    ++_sessionGeneration;
+
     emit(AuthLoading());
 
     try {
-      // Remove this device's token while the auth token is still available.
+      // Remove the device token before authRepository.logout()
+      // clears the authentication credentials.
       try {
         final deviceToken = await FirebaseMessaging.instance.getToken().timeout(
           const Duration(seconds: 10),
@@ -80,19 +141,18 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
               .timeout(const Duration(seconds: 10));
 
           debugPrint('[FCM] Device token removed from backend.');
+        } else {
+          debugPrint('[FCM] No device token available for removal.');
         }
       } catch (e) {
-        // Do not block local logout if the backend is unavailable.
+        // A backend failure must not prevent local logout.
         debugPrint('[FCM] Backend token removal failed: $e');
       }
 
-      // The repository clears auth_token and refresh_token in its finally.
       await authRepository.logout();
     } catch (e) {
       debugPrint('[AUTH] Logout error: $e');
     } finally {
-      // Prevent pending notification taps and local notifications from
-      // carrying over into the logged-out session.
       try {
         await NotificationService.clearForLogout();
       } catch (e) {
@@ -150,12 +210,20 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AddDeviceTokenRequested event,
     Emitter<AuthState> emit,
   ) async {
+    // Ignore queued registration events after logout.
+    if (!_isLoggedIn) {
+      debugPrint('[FCM] Token registration skipped: user is logged out.');
+      return;
+    }
+
     emit(DeviceTokenLoading());
 
     try {
       await authRepository.addDeviceToken(event.deviceToken);
+      debugPrint('[FCM] Device token registered successfully.');
       emit(DeviceTokenAdded());
     } catch (e) {
+      debugPrint('[FCM] Device token registration failed: $e');
       emit(DeviceTokenError(e.toString().replaceAll('Exception: ', '')));
     }
   }
