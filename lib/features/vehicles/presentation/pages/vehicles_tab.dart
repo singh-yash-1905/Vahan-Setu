@@ -42,6 +42,7 @@ class VehiclesTabState extends State<VehiclesTab> {
   void openVehicleFromNotification(int vehicleId, {int initialTabIndex = 0}) {
     _pendingNotificationVehicleId = vehicleId;
     _pendingNotificationTabIndex = initialTabIndex;
+    _notificationNavigationScheduled = false;
 
     final state = context.read<VehicleBloc>().state;
 
@@ -81,10 +82,9 @@ class VehiclesTabState extends State<VehiclesTab> {
 
       final tabIndex = _pendingNotificationTabIndex;
 
-      _pendingNotificationVehicleId = null;
-      _notificationNavigationScheduled = false;
-
       if (matchingVehicle == null) {
+        _notificationNavigationScheduled = false;
+
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -94,6 +94,9 @@ class VehiclesTabState extends State<VehiclesTab> {
         );
         return;
       }
+
+      _pendingNotificationVehicleId = null;
+      _notificationNavigationScheduled = false;
 
       _openVehicleDetails(matchingVehicle, initialTabIndex: tabIndex);
     });

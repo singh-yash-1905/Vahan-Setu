@@ -30,6 +30,8 @@ class AdminDashboardScreen extends StatefulWidget {
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final GlobalKey<VehiclesTabState> _vehiclesTabKey =
+      GlobalKey<VehiclesTabState>();
 
   int _currentIndex = 0;
 
@@ -52,6 +54,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         },
       ),
       VehiclesTab(
+        key: _vehiclesTabKey,
         onMenuTap: () {
           _scaffoldKey.currentState?.openDrawer();
         },
@@ -125,73 +128,89 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   void _openNotificationDestination(Map<String, dynamic> data) {
-    // 1. SAFELY close any open screens (like NotificationCenter) on top of the dashboard.
-    // Using ModalRoute.of(context) ensures we stop exactly at the dashboard
-    // without unmounting it.
     final dashboardRoute = ModalRoute.of(context);
     if (dashboardRoute != null) {
       Navigator.of(context).popUntil((route) => route == dashboardRoute);
     }
 
-    // Close the drawer if it is open
+    // Close the drawer if it is open.
     if (_scaffoldKey.currentState?.isDrawerOpen == true) {
       _scaffoldKey.currentState?.closeDrawer();
     }
 
     final destination = data['destination']?.toString().toLowerCase();
-    final type = data['type']?.toString().toLowerCase() ?? '';
+
+    final type = (data['type'] ?? data['notification_type'] ?? '')
+        .toString()
+        .toLowerCase()
+        .replaceAll('-', '_')
+        .replaceAll(' ', '_');
+
     final tabIndex = int.tryParse(data['tabIndex']?.toString() ?? '');
 
     int? destinationIndex;
     int? subFilterIndex = tabIndex;
+    int? fastagVehicleId;
 
-    switch (destination) {
-      case 'dashboard':
-        destinationIndex = 0;
-        break;
-      case 'vehicles':
-        destinationIndex = 1;
-        break;
-      case 'expenses':
-        destinationIndex = 2;
-        break;
-      case 'taxes':
-        destinationIndex = 3;
-        break;
-      case 'documents':
-        destinationIndex = 4;
-        break;
-      case 'tanker_reports':
-      case 'tanker-reports':
-        destinationIndex = 5;
-        break;
-      case 'audit_logs':
-      case 'audit-logs':
-        destinationIndex = 6;
-        break;
-    }
+    // Prioritize notification type so re-upload requests always open
+    // Documents > Re-upload Requests, even when destination is provided.
+    if (type.contains('reupload') || type.contains('re_upload')) {
+      destinationIndex = 4;
 
-    // Infer the destination when the payload omits it.
-    if (destinationIndex == null) {
-      if (type.contains('reupload_requested')) {
-        destinationIndex = 4;
+      if (type.contains('requested') ||
+          type.contains('request') ||
+          type.contains('pending')) {
         subFilterIndex = 2;
-      } else if (type.contains('document_expired')) {
-        destinationIndex = 4;
-        subFilterIndex = 1;
-      } else if (type.contains('document_expiring')) {
-        destinationIndex = 4;
-        subFilterIndex = 0;
-      } else if (type.contains('reupload_approved') ||
-          type.contains('reupload_rejected')) {
-        destinationIndex = 4;
-        subFilterIndex = 0;
-      } else if (type.contains('tax')) {
-        destinationIndex = 3;
-      } else if (type.contains('vehicle')) {
-        destinationIndex = 1;
-      } else if (type.contains('expense')) {
-        destinationIndex = 2;
+      } else {
+        subFilterIndex ??= 0;
+      }
+    } else if (type.contains('document_expired')) {
+      destinationIndex = 4;
+      subFilterIndex = 1;
+    } else if (type.contains('document_expiring')) {
+      destinationIndex = 4;
+      subFilterIndex = 0;
+    } else if (type.contains('fasttag') ||
+        type.contains('fast_tag') ||
+        type.contains('fastag')) {
+      destinationIndex = 1;
+      fastagVehicleId = int.tryParse(data['vehicle_id']?.toString() ?? '');
+    } else {
+      switch (destination) {
+        case 'dashboard':
+          destinationIndex = 0;
+          break;
+        case 'vehicles':
+          destinationIndex = 1;
+          break;
+        case 'expenses':
+          destinationIndex = 2;
+          break;
+        case 'taxes':
+          destinationIndex = 3;
+          break;
+        case 'documents':
+          destinationIndex = 4;
+          break;
+        case 'tanker_reports':
+        case 'tanker-reports':
+          destinationIndex = 5;
+          break;
+        case 'audit_logs':
+        case 'audit-logs':
+          destinationIndex = 6;
+          break;
+      }
+
+      // Infer the destination when the payload omits it.
+      if (destinationIndex == null) {
+        if (type.contains('tax')) {
+          destinationIndex = 3;
+        } else if (type.contains('vehicle')) {
+          destinationIndex = 1;
+        } else if (type.contains('expense')) {
+          destinationIndex = 2;
+        }
       }
     }
 
@@ -211,13 +230,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     debugPrint(
       'Opening notification destination: $destinationIndex, '
-      'subFilterIndex: $subFilterIndex',
+      'subFilterIndex: $subFilterIndex, type: $type',
     );
 
-    // 2. Add a slight delay to allow the pop animation to finish before switching tabs or pushing
+    // Allow the pop animation to finish before navigating.
     Future.delayed(const Duration(milliseconds: 150), () {
-      if (mounted) {
-        _handleNavigation(destinationIndex!, subFilterIndex: subFilterIndex);
+      if (!mounted) return;
+
+      _handleNavigation(destinationIndex!, subFilterIndex: subFilterIndex);
+
+      if (type.contains('fasttag') ||
+          type.contains('fast_tag') ||
+          type.contains('fastag')) {
+        if (fastagVehicleId != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              _vehiclesTabKey.currentState?.openVehicleFromNotification(
+                fastagVehicleId!,
+                initialTabIndex: 1,
+              );
+            }
+          });
+        }
       }
     });
   }
